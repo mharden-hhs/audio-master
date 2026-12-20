@@ -36,7 +36,15 @@
       <label>Delivery target
         <select id="target"><option value="">Default for the material</option></select>
       </label>
+      <label>EQ reference
+        <select id="curve"><option value="">Curve for the material</option></select>
+      </label>
+      <label>Reference track to match (optional)
+        <input id="ref-file" type="file" accept="audio/*,.wav,.flac,.aif,.aiff,.mp3,.m4a,.ogg,.opus">
+      </label>
     </div>
+    <p class="muted small">A reference track is a finished song you'd like yours to sound like. Its tonal
+      balance becomes the EQ target and its loudness the level target, unless you pick a delivery target.</p>
     <div id="sessions-wrap" hidden>
       <h2>Recent files</h2>
       <ul id="sessions" class="sessions"></ul>
@@ -66,12 +74,19 @@
             <option value="speech">speech</option>
           </select>
         </label>
+        <label class="inline">EQ reference
+          <select id="reanalyze-curve"><option value="">curve for the material</option></select>
+        </label>
+        <label class="file-button"><input id="ref-file2" type="file" accept="audio/*,.wav,.flac,.aif,.aiff,.mp3,.m4a,.ogg,.opus">
+          <span>Upload reference track…</span></label>
         <button id="reanalyze" type="button">Re-analyze</button>
         <button id="new-file" type="button">Open another file</button>
       </div>
     </div>
 
     <div id="tiles" class="tiles"></div>
+
+    <div class="card" id="reference-card" hidden></div>
 
     <div class="card">
       <div class="card-head">
@@ -106,9 +121,13 @@
     <div class="card">
       <div class="card-head">
         <h2>Suggested processing chain</h2>
-        <button id="reset-chain" type="button">Reset to suggestions</button>
+        <div class="head-actions">
+          <button id="export" type="button">Export presets</button>
+          <button id="reset-chain" type="button">Reset to suggestions</button>
+        </div>
       </div>
       <p class="muted">Turn steps on or off and adjust their settings. The spectrum and EQ charts update as you edit.</p>
+      <div id="export-result"></div>
       <ol id="chain" class="chain"></ol>
     </div>
 

@@ -109,15 +109,21 @@ def _remove_tones(freqs, psd, tones):
     return psd
 
 
-def analyze(freqs, psd, fs, content, x24=None, fs24=None, exclude_freqs=()) -> dict:
+def analyze(freqs, psd, fs, content, x24=None, fs24=None, exclude_freqs=(),
+            curve=None, curve_label=None, curve_range=None) -> dict:
+    """`curve` (a curve name or a {freq_hz: dB} mapping) replaces the content
+    type's reference curve; `curve_range` limits the EQ to where it has content."""
     psd = _remove_tones(freqs, psd, exclude_freqs)
     fmax = min(20000.0, fs * 0.45)
     centers = dsp.fractional_octave_centers(FRACTION, 25, fmax)
     meas = dsp.power_db(dsp.band_powers(freqs, psd, centers, FRACTION))
     if not np.isfinite(meas).all() or meas.max() < -150:
         return {"measured": False}
-    tgt = target_curve(content, centers)
+    label = curve_label or (curve if isinstance(curve, str) else content)
+    tgt = target_curve(curve if curve is not None else content, centers)
     lo, hi = ANALYSIS_RANGE[content]
+    if curve_range:
+        lo, hi = max(lo, curve_range[0]), min(hi, curve_range[1])
     in_range = (centers >= lo) & (centers <= min(hi, fmax))
     ref = (centers >= 200) & (centers <= 5000)
     offset = float(np.mean(meas[ref] - tgt[ref]))
@@ -161,7 +167,7 @@ def analyze(freqs, psd, fs, content, x24=None, fs24=None, exclude_freqs=()) -> d
 
     out = {
         "measured": True,
-        "reference_curve": content,
+        "reference_curve": label,
         "balance_error_db": round(float(np.sqrt(np.mean(dev[usable] ** 2))), 1) if usable.any() else None,
         "bands": [_round_band(b) for b in bands],
         "zones": zones,

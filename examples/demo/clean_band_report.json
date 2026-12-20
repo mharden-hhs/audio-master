@@ -24,7 +24,8 @@
         "syllabic_modulation": 0.717,
         "low_end_rel_db": -2.4
       }
-    }
+    },
+    "curve": null
   },
   "target": {
     "name": "streaming",
@@ -594,7 +595,7 @@
           }
         ]
       },
-      "reason": "Moves the long-term spectrum about 75% of the way to a music reference curve. Treat as a starting point and trust your ears.",
+      "reason": "Moves the long-term spectrum about 75% of the way to the music reference. Treat as a starting point and trust your ears.",
       "confidence": "medium",
       "order": 1
     },

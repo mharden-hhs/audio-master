@@ -198,3 +198,12 @@ label.inline { flex-direction: row; align-items: center; gap: .4rem; }
 .downloads a { border: 1px solid var(--axis); border-radius: 6px; padding: .35rem .8rem; color: var(--ink); text-decoration: none; }
 .downloads a.primary { background: var(--s1); border-color: var(--s1); color: var(--on-accent); }
 .steps-run { margin: .3rem 0 0; padding-left: 1.2rem; font-size: .9rem; color: var(--ink2); }
+
+.file-button { position: relative; display: inline-flex; align-items: center; border: 1px solid var(--axis);
+               border-radius: 6px; padding: .35rem .8rem; cursor: pointer; background: var(--surface); }
+.file-button:hover { border-color: var(--ink2); }
+.file-button:focus-within { outline: 2px solid var(--s1); outline-offset: 2px; }
+.file-button input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+.export-box { border: 1px solid var(--border); border-radius: 8px; padding: .6rem .8rem; margin-bottom: .8rem; }
+.export-box .downloads { margin: .4rem 0 0; }
+.ref-notes { margin: .6rem 0 0; padding-left: 1.2rem; color: var(--ink2); font-size: .9rem; }

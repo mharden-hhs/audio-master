@@ -32,7 +32,8 @@ from .. import __version__
 from ..analyze import CONTENT_TYPES, analyze_audio
 from ..audio import load
 from ..report import _clean
-from ..targets import LOUDNESS_TARGETS, resolve_target
+from ..targets import _CURVES, CURVE_NAMES, GENRE_CURVES, LOUDNESS_TARGETS, resolve_target
+from .. import presets
 
 STATIC = Path(__file__).parent / "static"
 MAX_UPLOAD = 4 << 30  # 4 GiB
@@ -51,6 +52,7 @@ SERVABLE = {
     "report.json": "report.json",
     "render.json": "mastered.render.json",
     "render.md": "mastered.render.md",
+    **{f"export{suf}": f"export{suf}" for suf in presets.FORMATS.values()},
 }
 
 
@@ -97,20 +99,48 @@ class Workspace:
         d = self.root / sid
         d.mkdir()
         try:
-            remaining = length
-            with open(d / f"source{ext}", "wb") as fh:
-                while remaining > 0:
-                    chunk = stream.read(min(1 << 20, remaining))
-                    if not chunk:
-                        raise ValueError("upload ended early")
-                    fh.write(chunk)
-                    remaining -= len(chunk)
+            _receive(stream, length, d / f"source{ext}")
         except BaseException:
             shutil.rmtree(d, ignore_errors=True)
             raise
         self.save_meta(sid, {"id": sid, "name": name, "ext": ext, "created": time.time(),
                              "size": length, "analyzed": False, "rendered": False})
         return sid
+
+    def set_reference(self, sid: str, filename: str, stream, length: int) -> dict:
+        name = Path(filename).name or "reference"
+        ext = Path(name).suffix.lower()
+        if ext not in AUDIO_EXT:
+            raise ValueError(f"unsupported file type {ext or '(none)'}")
+        d = self.dir(sid)
+        self.clear_reference(sid)
+        _receive(stream, length, d / f"reference{ext}")
+        meta = self.meta(sid)
+        meta["reference"] = {"name": name, "ext": ext}
+        self.save_meta(sid, meta)
+        return meta
+
+    def clear_reference(self, sid: str):
+        d = self.dir(sid)
+        for p in d.glob("reference*"):
+            p.unlink()
+        meta = self.meta(sid)
+        if meta.pop("reference", None) is not None:
+            self.save_meta(sid, meta)
+
+    def reference_profile(self, sid: str, progress):
+        from ..reference import profile
+        meta = self.meta(sid)
+        ref = meta.get("reference")
+        if not ref:
+            raise ValueError("no reference track uploaded")
+        cache = self.dir(sid) / "reference-profile.json"
+        if cache.exists():
+            return json.loads(cache.read_text(encoding="utf-8"))
+        progress("Measuring the reference track")
+        prof = profile(str(self.dir(sid) / f"reference{ref['ext']}"), name=ref["name"])
+        self.write_json(sid, "reference-profile.json", prof)
+        return prof
 
     def list(self) -> list[dict]:
         out = []
@@ -165,11 +195,13 @@ class Workspace:
         return job
 
     # work ---------------------------------------------------------------------
-    def analyze(self, sid: str, content: str, target: str | None, progress):
+    def analyze(self, sid: str, content: str, target: str | None, progress, curve=None, use_reference=False):
+        ref = self.reference_profile(sid, progress) if use_reference else None
         progress("Loading the file")
         audio = load(str(self.source(sid)))
         audio.path = self.meta(sid)["name"]
-        report = analyze_audio(audio, content=content, target=target, progress=progress)
+        report = analyze_audio(audio, content=content, target=target, progress=progress,
+                               curve=curve, reference=ref)
         progress("Drawing the waveform")
         self.write_json(sid, "report.json", report)
         self.write_json(sid, "overview.json", overview(audio.data))
@@ -178,7 +210,7 @@ class Workspace:
             from ..render import write_audio
             write_audio(self.dir(sid) / "preview.wav", audio.data, audio.fs, "16")
         meta.update(analyzed=True, rendered=False, content=report["content"]["used"],
-                    target=report["target"]["name"])
+                    target=report["target"]["name"], curve=curve, used_reference=bool(ref))
         self.save_meta(sid, meta)
         for stale in ("render.json", "overview-processed.json"):
             (self.dir(sid) / stale).unlink(missing_ok=True)
@@ -190,7 +222,10 @@ class Workspace:
             raise ValueError("analyze the file before rendering it")
         if chain is not None:
             report["chain"] = chain
-        if target:
+        if target == "reference" and report.get("reference"):
+            from ..reference import target as ref_target
+            report["target"] = ref_target(report["reference"]["profile"])
+        elif target:
             report["target"] = resolve_target(target, report["content"]["used"], report["file"]["channels"])
             for step in report["chain"]:
                 if step["processor"] == "limiter":
@@ -204,6 +239,35 @@ class Workspace:
         self.write_json(sid, "render.json", result)
         meta.update(rendered=True, bit_depth=bit_depth, render_target=report["target"]["name"])
         self.save_meta(sid, meta)
+
+
+    def export(self, sid: str, chain: list, skip: list, formats: list) -> list[str]:
+        report = self.read_json(sid, "report.json")
+        if report is None:
+            raise ValueError("analyze the file first")
+        render = self.read_json(sid, "render.json")
+        saved = presets.from_saved(report)
+        same = render and json.dumps(render.get("chain")) == json.dumps(chain) and \
+            sorted(s["name"] for s in render.get("steps", []) if s.get("status") == "skipped") == \
+            sorted(s["name"] for s in chain if str(s.get("order")) in set(skip))
+        if same:  # include the notches the render's feedback re-check added
+            saved = presets.from_saved(dict(render, sample_rate=saved["fs"]))
+            chain, skip = saved["chain"], saved["skip"]
+        target = render["target"] if same else report["target"]
+        paths = presets.export(chain, self.dir(sid) / "export", formats, skip=skip, fs=saved["fs"],
+                               title=self.meta(sid)["name"], target=target)
+        return [p.name for p in paths]
+
+
+def _receive(stream, length: int, path: Path):
+    remaining = length
+    with open(path, "wb") as fh:
+        while remaining > 0:
+            chunk = stream.read(min(1 << 20, remaining))
+            if not chunk:
+                raise ValueError("upload ended early")
+            fh.write(chunk)
+            remaining -= len(chunk)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -285,6 +349,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._upload()
             if len(parts) == 4 and parts[:2] == ["api", "sessions"] and parts[3] in ("analyze", "render"):
                 return self._start(parts[2], parts[3])
+            if len(parts) == 4 and parts[:2] == ["api", "sessions"] and parts[3] == "reference":
+                return self._reference(parts[2])
+            if len(parts) == 4 and parts[:2] == ["api", "sessions"] and parts[3] == "export":
+                return self._export(parts[2])
             return self._error(404, "not found")
         except KeyError:
             return self._error(404, "not found")
@@ -297,12 +365,15 @@ class Handler(BaseHTTPRequestHandler):
         if not self._guard(True):
             return
         parts = self._route()
-        if len(parts) == 3 and parts[:2] == ["api", "sessions"]:
-            try:
+        try:
+            if len(parts) == 3 and parts[:2] == ["api", "sessions"]:
                 self.ws.delete(parts[2])
                 return self._send_json({"deleted": parts[2]})
-            except KeyError:
-                return self._error(404, "not found")
+            if len(parts) == 4 and parts[:2] == ["api", "sessions"] and parts[3] == "reference":
+                self.ws.clear_reference(parts[2])
+                return self._send_json({"meta": self.ws.meta(parts[2])})
+        except KeyError:
+            return self._error(404, "not found")
         return self._error(404, "not found")
 
     # routes -------------------------------------------------------------------
@@ -332,6 +403,9 @@ class Handler(BaseHTTPRequestHandler):
                 "targets": [{"name": k, "lufs": v[0], "true_peak": v[1], "description": v[2]}
                             for k, v in LOUDNESS_TARGETS.items()],
                 "extensions": sorted(AUDIO_EXT),
+                "curves": [{"name": k, "description": f"{k} (content type)"} for k in _CURVES]
+                + [{"name": k, "description": v[1]} for k, v in GENRE_CURVES.items()],
+                "export_formats": list(presets.FORMATS),
             })
         if parts == ["sessions"]:
             return self._send_json({"sessions": ws.list()})
@@ -365,6 +439,26 @@ class Handler(BaseHTTPRequestHandler):
         sid = self.ws.create(name, self.rfile, length)
         return self._send_json({"id": sid, "meta": self.ws.meta(sid)}, HTTPStatus.CREATED)
 
+    def _reference(self, sid):
+        self.ws.dir(sid)
+        length = int(self.headers.get("Content-Length") or 0)
+        if length <= 0:
+            raise ValueError("empty upload")
+        if length > MAX_UPLOAD:
+            raise ValueError("file is larger than 4 GB")
+        name = unquote(self.headers.get("X-Filename") or "reference.wav")
+        return self._send_json({"meta": self.ws.set_reference(sid, name, self.rfile, length)})
+
+    def _export(self, sid):
+        self.ws.dir(sid)
+        body = self._read_json()
+        chain = body.get("chain")
+        if not isinstance(chain, list):
+            raise ValueError("chain must be a list of steps")
+        formats = body.get("formats") or list(presets.FORMATS)
+        names = self.ws.export(sid, chain, [str(x) for x in body.get("skip") or []], formats)
+        return self._send_json({"files": names})
+
     def _start(self, sid, kind):
         self.ws.dir(sid)  # 404 if unknown
         body = self._read_json()
@@ -375,14 +469,22 @@ class Handler(BaseHTTPRequestHandler):
             target = body.get("target") or None
             if target and target not in LOUDNESS_TARGETS:
                 raise ValueError("bad target")
-            job = self.ws.start_job(sid, kind, lambda p: self.ws.analyze(sid, content, target, p))
+            curve = body.get("curve") or None
+            if curve and curve not in CURVE_NAMES:
+                raise ValueError("bad curve")
+            use_ref = bool(body.get("use_reference"))
+            if use_ref and curve:
+                raise ValueError("use either a reference curve or a reference track, not both")
+            if use_ref and not self.ws.meta(sid).get("reference"):
+                raise ValueError("no reference track uploaded")
+            job = self.ws.start_job(sid, kind, lambda p: self.ws.analyze(sid, content, target, p, curve, use_ref))
         else:
             chain = body.get("chain")
             if chain is not None and not isinstance(chain, list):
                 raise ValueError("chain must be a list of steps")
             skip = [str(s) for s in body.get("skip") or []]
             target = body.get("target") or None
-            if target and target not in LOUDNESS_TARGETS:
+            if target and target not in LOUDNESS_TARGETS and target != "reference":
                 raise ValueError("bad target")
             bit_depth = str(body.get("bit_depth") or "24")
             if bit_depth not in ("16", "24", "32f"):
@@ -433,7 +535,8 @@ class Handler(BaseHTTPRequestHandler):
             stem = Path(meta["name"]).stem
             fname = {"source": meta["name"], "mastered.wav": f"{stem}.mastered.wav",
                      "A-original.wav": f"{stem}.A-original.wav",
-                     "B-processed.wav": f"{stem}.B-processed.wav"}.get(name, f"{stem}.{name}")
+                     "B-processed.wav": f"{stem}.B-processed.wav"}.get(
+                name, stem + name[len("export"):] if name.startswith("export.") else f"{stem}.{name}")
             safe = re.sub(r'[^A-Za-z0-9._ -]', "_", fname)
             self.send_header("Content-Disposition", f'attachment; filename="{safe}"')
         self.send_header("Cache-Control", "no-cache")

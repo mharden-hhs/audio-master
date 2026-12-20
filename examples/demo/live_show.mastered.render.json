@@ -1,6 +1,7 @@
 {
-  "input": "examples/demo/live_show.wav",
-  "output": "examples/demo/live_show.mastered.wav",
+  "input": "live_show.wav",
+  "output": "live_show.mastered.wav",
+  "sample_rate": 48000,
   "steps": [
     {
       "order": 1,
@@ -12,31 +13,31 @@
       "order": 2,
       "name": "Feedback notches",
       "status": "applied",
-      "seconds": 0.16
+      "seconds": 0.11
     },
     {
       "order": 3,
       "name": "De-clip",
       "status": "applied",
-      "seconds": 0.1
+      "seconds": 0.08
     },
     {
       "order": 4,
       "name": "Noise reduction",
       "status": "applied",
-      "seconds": 0.7
+      "seconds": 0.62
     },
     {
       "order": 5,
       "name": "Corrective / tonal EQ",
       "status": "applied",
-      "seconds": 0.08
+      "seconds": 0.09
     },
     {
       "order": null,
       "name": "Feedback re-check 1: notched 2512 Hz, 800 Hz",
       "status": "applied",
-      "seconds": 0.18,
+      "seconds": 0.23,
       "bands": [
         {
           "type": "dynamic_notch",
@@ -70,7 +71,7 @@
       "order": 6,
       "name": "Loudness + true-peak limiter",
       "status": "applied",
-      "seconds": 1.76,
+      "seconds": 1.94,
       "input_gain_db": 0.58,
       "passes": 1,
       "result_lufs": -14.01
@@ -194,7 +195,7 @@
           }
         ]
       },
-      "reason": "Moves the long-term spectrum about 75% of the way to a live reference curve. Treat as a starting point and trust your ears.",
+      "reason": "Moves the long-term spectrum about 75% of the way to the live reference. Treat as a starting point and trust your ears.",
       "confidence": "medium",
       "order": 5
     },
@@ -213,6 +214,7 @@
       "order": 6
     }
   ],
+  "markdown": "# mastercheck render: live_show.wav\n\nOutput: `live_show.mastered.wav` \u00b7 Target: streaming (-14.0 LUFS, -1.0 dBTP)\n\n## Steps\n1. De-hum: **applied** \u2014 0.14 s\n2. Feedback notches: **applied** \u2014 0.11 s\n3. De-clip: **applied** \u2014 0.08 s\n4. Noise reduction: **applied** \u2014 0.62 s\n5. Corrective / tonal EQ: **applied** \u2014 0.09 s\n   - Feedback re-check 1: notched 2512 Hz, 800 Hz: **applied** \u2014 0.23 s\n6. Loudness + true-peak limiter: **applied** \u2014 gain +0.6 dB, 1 pass(es), result -14.01 LUFS\n\n## Before / after\n| | Before | After |\n|---|---|---|\n| Integrated loudness | -9.4 LUFS | -14.0 LUFS |\n| True peak | 1.5 dBTP | -1.1 dBTP |\n| Loudness range | 4.8 LU | 1.2 LU |\n| Feedback (Hz) | 2512 | none |\n| Mains hum | yes | no |\n| Clipped peaks | 1032 | 0 |\n| Noise floor | -33.0 dBFS | \u2013 |\n| Tonal balance error | 5.0 dB | 3.5 dB |\n| Issues (high/med/low) | 3/2/5 | 0/0/2 |\n\n## A/B\nOpen `live_show.mastered.ab.html` to switch between the original and the processed version at the same loudness (-14.0 LUFS).\n\n_Listen before you trust the numbers: processing can remove problems the analyzer measures while adding ones it doesn't (pumping, artifacts, dullness)._\n",
   "before": {
     "integrated_lufs": -9.3976,
     "true_peak_dbtp": 1.5131,
@@ -244,5 +246,80 @@
       "medium": 0,
       "low": 2
     }
+  },
+  "after_issues": [
+    {
+      "severity": "low",
+      "area": "tone",
+      "message": "Boomy / heavy low end (+3.5 dB vs reference)."
+    },
+    {
+      "severity": "low",
+      "area": "tone",
+      "message": "Brittle top end (+5.5 dB vs reference)."
+    }
+  ],
+  "after_loudness_timeline": {
+    "hop_s": 1.0,
+    "short_term_lufs": [
+      -13.7,
+      -13.8,
+      -14.1,
+      -14.2,
+      -14.1,
+      -13.9,
+      -13.7,
+      -13.7,
+      -13.8,
+      -14.0,
+      -14.2,
+      -14.3,
+      -14.3,
+      -14.0,
+      -13.8,
+      -13.8,
+      -14.0,
+      -14.0,
+      -14.0,
+      -14.0,
+      -13.9,
+      -13.9,
+      -13.8,
+      -13.9,
+      -14.0,
+      -14.2,
+      -14.4,
+      -14.4,
+      -14.0,
+      -15.5,
+      -18.1,
+      -50.5,
+      -55.1,
+      -19.0,
+      -16.0,
+      -14.2,
+      -13.9,
+      -13.6,
+      -13.6,
+      -13.9,
+      -14.3,
+      -14.3,
+      -14.3,
+      -14.2,
+      -13.8,
+      -13.5,
+      -13.4,
+      -13.6,
+      -13.9,
+      -14.1,
+      -14.1,
+      -13.9,
+      -13.7,
+      -13.5,
+      -13.4,
+      -13.5,
+      -14.4,
+      -15.4
+    ]
   }
 }

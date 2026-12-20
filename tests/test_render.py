@@ -275,3 +275,11 @@ def test_cli_render_refuses_to_overwrite_input(tmp_path):
     src = tmp_path / "a.wav"
     sf.write(src, synth.shaped_noise(3), FS)
     assert cli.main(["render", str(src), "-o", str(src), "--quiet"]) == 2
+
+
+def test_limiter_ceiling_holds_on_many_signals():
+    # Each call draws new noise; inter-sample overshoot used to slip past on some of them.
+    for k in range(8):
+        x = synth.shaped_noise(4, "music", level_dbfs=-14 + k)
+        y = apply("limiter", x, {"input_gain_db": 4 + k, "ceiling_dbtp": -1.0})
+        assert loudness.true_peak(y) <= 10 ** (-1.0 / 20) + 1e-6, k

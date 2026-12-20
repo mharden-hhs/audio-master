@@ -193,7 +193,11 @@ def _summary(r: dict) -> dict:
 
 
 def verify(processed: Audio, report: dict) -> dict:
-    after = analyze_audio(processed, content=report["content"]["used"], target=report["target"]["name"])
+    # Same content type, target and EQ reference as the original analysis, so
+    # before and after are measured against the same yardstick.
+    after = analyze_audio(processed, content=report["content"]["used"], target=report["target"],
+                          curve=report["content"].get("curve"),
+                          reference=(report.get("reference") or {}).get("profile"))
     return {"before": _summary(report), "after": _summary(after), "after_report": after}
 
 
@@ -308,7 +312,7 @@ def render_to_files(source, report: dict, out, skip=(), bit_depth="24", preview=
 
     md = render_markdown(src_name, str(out), steps, chk, report["target"], pv)
     Path(f"{base}.render.md").write_text(md, encoding="utf-8")
-    result = {"input": src_name, "output": out.name, "steps": steps, "preview": pv,
+    result = {"input": src_name, "output": out.name, "sample_rate": processed.fs, "steps": steps, "preview": pv,
               "target": report["target"], "chain": report["chain"], "markdown": md}
     if chk:
         result["before"], result["after"] = chk["before"], chk["after"]

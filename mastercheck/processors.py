@@ -418,8 +418,14 @@ def limiter(x, fs, p, ctx):
     aim = ceiling * 10 ** (-0.1 / 20)  # margin, so the final safety clip never has work to do
     y = (x * 10 ** (float(p.get("input_gain_db", 0.0)) / 20)).astype(np.float32)
     look, rel = float(p.get("lookahead_ms", 5)), float(p.get("release_ms", 100))
-    for _ in range(4):
+    for i in range(6):
         y = _limit_once(y, fs, aim, look, rel)
-        if loudness.true_peak(y) <= ceiling:
+        tp = loudness.true_peak(y)
+        if tp <= ceiling:
             break
+        if i >= 1:  # gain changes inside a block can create new inter-sample peaks: aim lower
+            aim *= 10 ** (-0.1 / 20)
+    else:
+        # Rare leftovers (a few hundredths of a dB): scale, so the ceiling is a guarantee.
+        y = y * np.float32(ceiling / tp * 0.999)
     return np.clip(y, -ceiling, ceiling)

@@ -2,6 +2,7 @@
 
 60.0 s · 48000 Hz · 2 ch · WAV PCM_24
 Content: **music** (you set it) · Target: **streaming** (-14.0 LUFS, -1.0 dBTP — Spotify / YouTube / Tidal)
+EQ reference: **music**
 
 ## Issues
 - 🟡 **tone** — Muddy / thick low-mids (+4.6 dB vs reference).
@@ -10,7 +11,7 @@ Content: **music** (you set it) · Target: **streaming** (-14.0 LUFS, -1.0 dBTP 
 - 🟡 **level** — Loudness -17.1 LUFS vs target -14.0 LUFS (+3.1 dB).
 
 ## Suggested processing chain
-1. **Corrective / tonal EQ** (medium confidence) — Moves the long-term spectrum about 75% of the way to a music reference curve. Treat as a starting point and trust your ears.
+1. **Corrective / tonal EQ** (medium confidence) — Moves the long-term spectrum about 75% of the way to the music reference. Treat as a starting point and trust your ears.
    - highshelf: 12700 Hz, -6 dB, Q 0.71
    - peak: 4490 Hz, +4 dB, Q 1.04
    - peak: 397 Hz, -4 dB, Q 0.82

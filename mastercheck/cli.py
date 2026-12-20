@@ -2,6 +2,7 @@
 
     mastercheck FILE...            analyze and print suggestions (same as `mastercheck analyze`)
     mastercheck render FILE        apply the suggested chain and write the processed file
+    mastercheck export FILE        write EQ presets and a settings sheet
     mastercheck ui                 open the web UI
 """
 from __future__ import annotations
@@ -16,14 +17,33 @@ from pathlib import Path
 from .analyze import CONTENT_TYPES, analyze_audio, analyze_file
 from .audio import Audio, load
 from .report import _clean, to_json, to_markdown
-from .targets import LOUDNESS_TARGETS
+from .targets import CURVE_NAMES, GENRE_CURVES, LOUDNESS_TARGETS
 
 
 def _common(p):
     p.add_argument("--content", choices=("auto",) + CONTENT_TYPES, default="auto",
                    help="what the recording is; sets reference curves and defaults (default: auto)")
     p.add_argument("--target", choices=list(LOUDNESS_TARGETS),
-                   help="delivery loudness target (default: streaming for music, podcast for speech)")
+                   help="delivery loudness target (default: streaming for music, podcast for speech, "
+                        "or the reference track's loudness with --reference)")
+    p.add_argument("--curve", choices=CURVE_NAMES, metavar="NAME",
+                   help="reference EQ curve: music, speech, live, or a genre: " + ", ".join(GENRE_CURVES))
+    p.add_argument("--reference", metavar="TRACK",
+                   help="a finished track to match: its tonal balance becomes the EQ target and its "
+                        "loudness the level target")
+
+
+def _reference(a):
+    """Measure --reference once (shared across files); None if not given."""
+    if not getattr(a, "reference", None):
+        return None
+    if a.curve:
+        raise SystemExit("mastercheck: use either --curve or --reference, not both")
+    from .reference import profile
+    try:
+        return profile(a.reference)
+    except Exception as e:
+        raise SystemExit(f"mastercheck: reference {a.reference}: {e}")
 
 
 def analyze_main(argv) -> int:
@@ -38,12 +58,13 @@ def analyze_main(argv) -> int:
     p.add_argument("--md", metavar="PATH", help="write the Markdown report (one file: PATH; several: a folder)")
     p.add_argument("--quiet", action="store_true", help="don't print the report")
     a = p.parse_args(argv)
+    ref = _reference(a)
 
     status = 0
     many = len(a.files) > 1
     for path in a.files:
         try:
-            report = analyze_file(path, content=a.content, target=a.target)
+            report = analyze_file(path, content=a.content, target=a.target, curve=a.curve, reference=ref)
         except Exception as e:  # report and keep going with the other files
             print(f"mastercheck: {path}: {e}", file=sys.stderr)
             status = 1
@@ -101,7 +122,8 @@ def render_main(argv) -> int:
         say(f"Using the chain from {a.chain}")
     else:
         say(f"Analyzing {src.name} ...")
-        report = analyze_audio(audio, content=a.content, target=a.target)
+        report = analyze_audio(audio, content=a.content, target=a.target, curve=a.curve,
+                               reference=_reference(a))
     skip = [s for s in a.skip.split(",") if s.strip()]
     del audio  # render_to_files reloads it, so it can free it before re-analysis
     result, _ = R.render_to_files(src, report, out, skip=skip, bit_depth=a.bit_depth,
@@ -111,6 +133,45 @@ def render_main(argv) -> int:
     say("")
     say(md)
     say(f"Finished in {time.time() - t0:.1f}s")
+    return 0
+
+
+def export_main(argv) -> int:
+    from . import presets
+
+    p = argparse.ArgumentParser(
+        prog="mastercheck export",
+        description="Write the suggested chain as presets: an Equalizer APO config, an Audacity EQ "
+                    "curve, a CSV of filters, a settings sheet for any DAW, and JSON.",
+    )
+    p.add_argument("input", help="an audio file (analyzed first), a saved report (--json), "
+                                 "or a .render.json from `mastercheck render`")
+    p.add_argument("-o", "--output", metavar="BASE",
+                   help="output path without extension (default: next to the input, <name>.preset)")
+    p.add_argument("--format", default="all",
+                   help=f"comma-separated: {', '.join(presets.FORMATS)} (default: all)")
+    p.add_argument("--skip", default="", metavar="STEPS", help="steps to leave out, by number, name or processor")
+    _common(p)
+    a = p.parse_args(argv)
+    src = Path(a.input)
+    try:
+        if src.suffix.lower() == ".json":
+            saved = presets.from_saved(json.loads(src.read_text(encoding="utf-8")))
+        else:
+            report = analyze_file(str(src), content=a.content, target=a.target, curve=a.curve,
+                                  reference=_reference(a))
+            saved = presets.from_saved(report)
+        formats = list(presets.FORMATS) if a.format == "all" else [f.strip() for f in a.format.split(",") if f.strip()]
+        skip = saved["skip"] + [s for s in a.skip.split(",") if s.strip()]
+        stem = src.name.split(".")[0] if src.suffix.lower() == ".json" else src.stem
+        base = Path(a.output) if a.output else src.with_name(stem + ".preset")
+        paths = presets.export(saved["chain"], base, formats, skip=skip, fs=saved["fs"],
+                               title=saved["title"], target=saved["target"])
+    except (OSError, ValueError) as e:
+        print(f"mastercheck: {e}", file=sys.stderr)
+        return 1
+    for path in paths:
+        print(f"wrote {path}")
     return 0
 
 
@@ -156,6 +217,8 @@ def main(argv=None) -> int:
         return render_main(argv[1:])
     if argv and argv[0] == "ui":
         return ui_main(argv[1:])
+    if argv and argv[0] == "export":
+        return export_main(argv[1:])
     if argv and argv[0] == "analyze":
         argv = argv[1:]
     return analyze_main(argv)

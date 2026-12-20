@@ -9,6 +9,8 @@ EQ curve, dynamics, stereo fixes and a loudness target.
   re-analyzes the result and writes a loudness-matched A/B preview.
 - **Phase 3 — web UI:** `mastercheck ui` opens a local page to upload a file, review the findings
   and charts, edit the chain, render, and compare A/B in the browser.
+- **Phase 4 — match and export:** genre EQ curves, matching a reference track, and presets for
+  Equalizer APO, Audacity and any DAW (`mastercheck export`).
 
 ## Install
 
@@ -34,6 +36,51 @@ mastercheck *.wav --json reports/ --quiet       # batch: one report per file
 | `--md PATH` | The human-readable report that is also printed to the terminal. |
 
 See `examples/demo/` for sample reports, and `python examples/make_demo.py` to rebuild them.
+
+## Genre curves, reference tracks and presets (Phase 4)
+
+```bash
+mastercheck mix.wav --curve rock                     # EQ toward a genre curve
+mastercheck mix.wav --reference "favourite song.flac"  # match a finished track
+mastercheck render mix.wav --reference song.flac       # ...and render to it
+mastercheck export mix.wav --curve hiphop              # presets from a fresh analysis
+mastercheck export mix.mastered.render.json            # presets for exactly what was rendered
+```
+
+**`--curve NAME`** picks the reference EQ curve: `music`, `speech`, `live`, or a genre: `pop`,
+`rock`, `hiphop`, `edm`, `acoustic`, `jazz`, `classical`. The genre curves are approximate
+starting points based on typical spectra of commercial releases. They aren't fitted to a measured
+collection of tracks, so use your ears.
+
+**`--reference TRACK`** measures a finished track:
+- Its smoothed 1/6-octave tonal balance becomes the EQ target. EQ matching stops where the
+  reference runs out of content, so an MP3's 16 kHz low-pass doesn't turn into treble cuts.
+- Its integrated loudness becomes the level target, unless you give `--target`.
+- The report adds a "Compared with the reference" table (loudness, true peak, peak-to-loudness,
+  loudness range, width, tonal difference) and notes. For example, the notes say when your mix is
+  more dynamic than the reference and how to close the gap, or when the reference is so loud that
+  streaming services will turn it down anyway.
+
+`--curve` and `--reference` work with `mastercheck`, `render` and `export`, but not together.
+
+**`mastercheck export INPUT`** takes an audio file (analyzed first), a saved `--json` report, or a
+`.render.json`. A render result also includes the notches its feedback re-check added. It writes
+`<name>.preset.*`:
+
+| Format | File | What it holds |
+|---|---|---|
+| `apo` | `.apo.txt` | Equalizer APO config: high/low-pass (Butterworth sections), hum notches, EQ bands and a preamp that prevents clipping. Dynamic feedback notches are written `OFF` with their times, because APO is static. |
+| `audacity` | `.audacity.xml` | An Audacity Filter Curve EQ curve (Import in *Manage Curves*). It holds the broad EQ only; the narrow notches are listed in the file for the Notch Filter effect. |
+| `csv` | `.eq.csv` | One row per filter: type, frequency, gain, Q, bandwidth in octaves, slope, active times. |
+| `sheet` | `.settings.md` | Every step in order, with the values to dial into whatever plugins you use (EQ table, compressor, de-esser, limiter, target). |
+| `json` | `.preset.json` | Filters, steps and target, for scripts. |
+
+Use `--format apo,sheet` to pick formats, `--skip` to leave steps out, and `-o BASE` to choose
+where files go. Plugin-native presets (FabFilter, Waves, iZotope, ...) are closed binary formats,
+so the sheet and CSV carry the same numbers instead.
+
+In the web UI, choose an EQ reference or add a reference track on the start page, or later with
+*Upload reference track…*. *Export presets* writes these files for the chain as you've edited it.
 
 ## Web UI (Phase 3)
 
@@ -147,6 +194,8 @@ mastercheck/
   processors.py     one function per chain step (Phase 2)
   render.py         run the chain, loudness loop, feedback re-check, verify, A/B levels
   preview.py        the A/B player page
+  reference.py      reference-track profile, loudness target, comparison (Phase 4)
+  presets.py        Equalizer APO / Audacity / CSV / settings sheet / JSON export (Phase 4)
   cli.py            command line
   web/server.py     local HTTP server: sessions, background jobs, file serving (Phase 3)
   web/static/       the page: index.html, app.js, style.css (no build step)
@@ -156,5 +205,5 @@ examples/           demo generator and sample reports
 
 ## Next
 
-Phase 4: genre reference curves, reference-track matching, and preset export for DAWs and
-plugins. Also: calibrating the thresholds on real recordings, and chunked streaming for long files.
+Calibrating the thresholds and genre curves on real recordings; chunked streaming for long files;
+matching several reference tracks at once; per-section (verse/chorus) analysis.

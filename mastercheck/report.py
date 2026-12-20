@@ -64,7 +64,30 @@ def to_markdown(r: dict) -> str:
     how = "you set it" if c["requested"] != "auto" else f"auto-detected, {det['confidence']} confidence"
     out.append(f"Content: **{c['used']}** ({how}) · Target: **{t['name']}** "
                f"({t['integrated_lufs']} LUFS, {t['true_peak_dbtp']} dBTP — {t['description']})")
+    eq0 = r["eq"]
+    if eq0.get("measured"):
+        out.append(f"EQ reference: **{eq0['reference_curve']}**")
     out.append("")
+
+    ref = r.get("reference")
+    if ref:
+        P = ref["profile"]
+        out.append(f"## Compared with the reference: {ref['name']}")
+        out.append("| | Yours | Reference | Difference |")
+        out.append("|---|---|---|---|")
+        L, RL, st, rst = r["loudness"], P["loudness"], r["stereo"], P["stereo"]
+        for label, a_, b_, d, unit in (
+            ("Integrated loudness", L["integrated_lufs"], RL["integrated_lufs"], ref["loudness_diff_lu"], " LUFS"),
+            ("True peak", L["true_peak_dbtp"], RL["true_peak_dbtp"], None, " dBTP"),
+            ("Peak-to-loudness (PLR)", L["plr_db"], RL["plr_db"], ref["plr_diff_db"], " dB"),
+            ("Loudness range", L["loudness_range_lu"], RL["loudness_range_lu"], ref["lra_diff_lu"], " LU"),
+            ("Side/mid (width)", st.get("side_to_mid_db"), rst.get("side_to_mid_db"), ref["width_diff_db"], " dB"),
+        ):
+            out.append(f"| {label} | {_fmt(a_, unit)} | {_fmt(b_, unit)} | "
+                       f"{'' if d is None else f'{d:+.1f}'} |")
+        if ref.get("tonal_difference_db") is not None:
+            out.append(f"| Tonal difference | | | {ref['tonal_difference_db']} dB RMS |")
+        out.append("")
 
     out.append("## Issues")
     if r["issues"]:

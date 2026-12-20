@@ -1,0 +1,21 @@
+step,type,freq_hz,gain_db,q,bandwidth_oct,slope_db_per_oct,active_times
+De-hum,notch,60,,30,0.05,,
+De-hum,notch,120,,30,0.05,,
+De-hum,notch,180,,30,0.05,,
+De-hum,notch,240,,30,0.05,,
+De-hum,notch,300,,30,0.05,,
+De-hum,notch,360,,30,0.05,,
+De-hum,notch,420,,30,0.05,,
+De-hum,notch,480,,30,0.05,,
+De-hum,notch,540,,30,0.05,,
+De-hum,notch,600,,30,0.05,,
+De-hum,notch,660,,30,0.05,,
+Feedback notches,dynamic_notch,2511.9,-36.0,24,0.06,,"12.0-14.9 s, 40.1-41.5 s"
+Corrective / tonal EQ,highshelf,12700,-6.0,0.71,1.89,,
+Corrective / tonal EQ,peak,4490,4.0,1.04,1.34,,
+Corrective / tonal EQ,lowshelf,88.4,-5.0,0.71,1.89,,
+Corrective / tonal EQ,peak,397,-4.5,1.2,1.17,,
+Corrective / tonal EQ,peak,1000,-2.5,4,0.36,,
+Corrective / tonal EQ,peak,2520,2.0,0.74,1.83,,
+"Feedback re-check 1: notched 2512 Hz, 800 Hz",dynamic_notch,2511.9,-26.5,24,0.06,,12.4-14.9 s
+"Feedback re-check 1: notched 2512 Hz, 800 Hz",dynamic_notch,800,-27.3,24,0.06,,25.4-29.0 s

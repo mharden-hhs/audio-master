@@ -2,6 +2,7 @@
 
 60.0 s · 48000 Hz · 2 ch · WAV PCM_16
 Content: **live** (you set it) · Target: **streaming** (-14.0 LUFS, -1.0 dBTP — Spotify / YouTube / Tidal)
+EQ reference: **live**
 
 ## Issues
 - 🔴 **noise** — Mains hum at 60 Hz with 11 harmonics (up to 51.4 dB).
@@ -24,7 +25,7 @@ Content: **live** (you set it) · Target: **streaming** (-14.0 LUFS, -1.0 dBTP �
    - severity: severe
 4. **Noise reduction** (low confidence) — Use a spectral denoiser; go lighter if you hear watery artifacts.
    - reduction db: 6, strength: light, learn from: quietest passages
-5. **Corrective / tonal EQ** (medium confidence) — Moves the long-term spectrum about 75% of the way to a live reference curve. Treat as a starting point and trust your ears.
+5. **Corrective / tonal EQ** (medium confidence) — Moves the long-term spectrum about 75% of the way to the live reference. Treat as a starting point and trust your ears.
    - highshelf: 12700 Hz, -6 dB, Q 0.71
    - peak: 4490 Hz, +4 dB, Q 1.04
    - lowshelf: 88.4 Hz, -5 dB, Q 0.71

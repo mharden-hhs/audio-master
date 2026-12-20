@@ -116,8 +116,9 @@ def build(r: dict) -> tuple[list[dict], list[dict], list[str]]:
         notes.extend(eq["notes"])
         if eq["bands"]:
             chain.append(_step("Corrective / tonal EQ", "eq", {"bands": eq["bands"]},
-                               f"Moves the long-term spectrum about 75% of the way to a {content} "
-                               "reference curve. Treat as a starting point and trust your ears.",
+                               f"Moves the long-term spectrum about 75% of the way to the "
+                               f"{eq['reference_curve']} reference. Treat as a starting point and "
+                               "trust your ears.",
                                "medium"))
 
     # 9. De-esser

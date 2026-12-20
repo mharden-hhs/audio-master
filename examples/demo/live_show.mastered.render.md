@@ -4,11 +4,11 @@ Output: `live_show.mastered.wav` · Target: streaming (-14.0 LUFS, -1.0 dBTP)
 
 ## Steps
 1. De-hum: **applied** — 0.14 s
-2. Feedback notches: **applied** — 0.16 s
-3. De-clip: **applied** — 0.1 s
-4. Noise reduction: **applied** — 0.7 s
-5. Corrective / tonal EQ: **applied** — 0.08 s
-   - Feedback re-check 1: notched 2512 Hz, 800 Hz: **applied** — 0.18 s
+2. Feedback notches: **applied** — 0.11 s
+3. De-clip: **applied** — 0.08 s
+4. Noise reduction: **applied** — 0.62 s
+5. Corrective / tonal EQ: **applied** — 0.09 s
+   - Feedback re-check 1: notched 2512 Hz, 800 Hz: **applied** — 0.23 s
 6. Loudness + true-peak limiter: **applied** — gain +0.6 dB, 1 pass(es), result -14.01 LUFS
 
 ## Before / after

@@ -47,10 +47,10 @@ async function api(method, path, body) {
   return j;
 }
 
-function upload(file, onProgress) {
+function upload(file, onProgress, path = '/api/sessions') {
   return new Promise((resolve, reject) => {
     const x = new XMLHttpRequest();
-    x.open('POST', '/api/sessions');
+    x.open('POST', path);
     x.setRequestHeader('X-Mastercheck', '1');
     x.setRequestHeader('X-Filename', encodeURIComponent(file.name));
     x.setRequestHeader('Content-Type', 'application/octet-stream');
@@ -110,7 +110,7 @@ async function runJob(job, title) {
 
 function setBusy(b) {
   S.busy = b;
-  for (const id of ['render', 'reanalyze', 'new-file']) $(`#${id}`).disabled = b;
+  for (const id of ['render', 'reanalyze', 'new-file', 'export', 'ref-file2']) $(`#${id}`).disabled = b;
 }
 
 // ------------------------------------------------------------------------ start page
@@ -127,6 +127,9 @@ async function init() {
     for (const t of S.config.targets) {
       sel.append(el('option', { value: t.name, text: `${t.name} · ${fmt(t.lufs, 0)} LUFS (${t.description})` }));
     }
+  }
+  for (const sel of [$('#curve'), $('#reanalyze-curve')]) {
+    for (const c of S.config.curves) sel.append(el('option', { value: c.name, text: c.description }));
   }
   wireStart();
   wirePlayer();
@@ -180,6 +183,11 @@ async function loadSessions() {
 function wireStart() {
   const drop = $('#drop');
   $('#file').addEventListener('change', e => e.target.files[0] && handleFile(e.target.files[0]));
+  $('#ref-file').addEventListener('change', () => {
+    const has = !!$('#ref-file').files.length;
+    $('#curve').disabled = has;
+    if (has) $('#curve').value = '';
+  });
   drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
   drop.addEventListener('dragleave', () => drop.classList.remove('over'));
   drop.addEventListener('drop', e => {
@@ -197,13 +205,23 @@ async function handleFile(file) {
     showAlert(`"${file.name}" isn't a supported audio file. Use one of: ${S.config.extensions.join(', ')}.`);
     return;
   }
+  const ref = $('#ref-file').files[0];
+  if (ref && !S.config.extensions.includes((ref.name.match(/\.[^.]+$/) || [''])[0].toLowerCase())) {
+    showAlert(`The reference "${ref.name}" isn't a supported audio file.`);
+    return;
+  }
   $('#start').hidden = true;
   try {
     const res = await upload(file, f => progress(`Uploading ${file.name}`, f, `${Math.round(f * 100)}%`));
     progressDone();
     S.sid = res.id;
     history.replaceState(null, '', `#s=${res.id}`);
-    await analyze($('#content').value, $('#target').value);
+    if (ref) {
+      await upload(ref, f => progress(`Uploading the reference ${ref.name}`, f, `${Math.round(f * 100)}%`),
+        `/api/sessions/${res.id}/reference`);
+      progressDone();
+    }
+    await analyze($('#content').value, $('#target').value, ref ? '' : $('#curve').value, !!ref);
   } catch (e) {
     progressDone();
     showAlert(e.message);
@@ -212,10 +230,11 @@ async function handleFile(file) {
   $('#file').value = '';
 }
 
-async function analyze(content, target) {
+async function analyze(content, target, curve = '', useReference = false) {
   setBusy(true);
   try {
-    const job = await api('POST', `/api/sessions/${S.sid}/analyze`, { content, target: target || null });
+    const job = await api('POST', `/api/sessions/${S.sid}/analyze`,
+      { content, target: target || null, curve: curve || null, use_reference: useReference });
     await runJob(job, 'Analyzing');
     await openSession(S.sid, true);
   } finally {
@@ -260,8 +279,24 @@ function wireResults() {
   $('#new-file').addEventListener('click', () => { location.hash = ''; });
   $('#reanalyze').addEventListener('click', async () => {
     showAlert('');
-    try { await analyze($('#reanalyze-content').value, ''); } catch (e) { showAlert(e.message); }
+    const c = $('#reanalyze-curve').value;
+    try {
+      await analyze($('#reanalyze-content').value, '', c === '__ref__' ? '' : c, c === '__ref__');
+    } catch (e) { showAlert(e.message); }
   });
+  $('#ref-file2').addEventListener('change', async e => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f || S.busy) return;
+    showAlert('');
+    try {
+      await upload(f, x => progress(`Uploading the reference ${f.name}`, x, `${Math.round(x * 100)}%`),
+        `/api/sessions/${S.sid}/reference`);
+      progressDone();
+      await analyze($('#reanalyze-content').value, '', '', true);
+    } catch (err) { progressDone(); showAlert(err.message); }
+  });
+  $('#export').addEventListener('click', doExport);
   $('#reset-chain').addEventListener('click', () => {
     S.chain = clone(S.data.report.chain);
     S.enabled = S.chain.map(() => true);
@@ -282,8 +317,20 @@ function renderAll() {
     `analyzed as ${report.content.used}` + (report.content.requested === 'auto' ? ' (detected)' : ''),
   ].filter(Boolean).join(' · ');
   $('#reanalyze-content').value = report.content.requested || 'auto';
-  $('#render-target').value = report.target.name;
+  const rc = $('#reanalyze-curve');
+  rc.querySelectorAll('option[value="__ref__"]').forEach(o => o.remove());
+  if (meta.reference) rc.append(el('option', { value: '__ref__', text: `reference track: ${meta.reference.name}` }));
+  rc.value = report.reference ? '__ref__' : (meta.curve || '');
+  const rt = $('#render-target');
+  rt.querySelectorAll('option[value="reference"]').forEach(o => o.remove());
+  if (report.reference) {
+    rt.prepend(el('option', { value: 'reference',
+      text: `match the reference · ${fmt(report.reference.profile.loudness.integrated_lufs)} LUFS` }));
+  }
+  rt.value = report.target.name;
+  $('#export-result').replaceChildren();
   renderTiles();
+  renderReference();
   renderIssues();
   setupPlayer();
   renderChain();
@@ -334,6 +381,56 @@ function renderIssues() {
   }
   const notes = $('#notes');
   notes.replaceChildren(...(r.notes || []).map(n => el('li', { text: typeof n === 'string' ? n : n.message })));
+}
+
+function renderReference() {
+  const card = $('#reference-card');
+  const ref = S.data.report.reference;
+  card.hidden = !ref;
+  if (!ref) { card.replaceChildren(); return; }
+  const r = S.data.report, P = ref.profile, L = r.loudness, RL = P.loudness;
+  const row = (label, a, b, d, unit) => el('tr', {},
+    el('th', { text: label }), el('td', { text: a == null ? '–' : `${fmt(a)} ${unit}` }),
+    el('td', { text: b == null ? '–' : `${fmt(b)} ${unit}` }), el('td', { text: d == null ? '' : sgn(d) }));
+  card.replaceChildren(
+    el('h2', { text: `Compared with the reference: ${ref.name}` }),
+    el('table', { class: 'compare' },
+      el('thead', {}, el('tr', {}, ['', 'Yours', 'Reference', 'Difference'].map(h => el('th', { text: h })))),
+      el('tbody', {},
+        row('Integrated loudness', L.integrated_lufs, RL.integrated_lufs, ref.loudness_diff_lu, 'LUFS'),
+        row('True peak', L.true_peak_dbtp, RL.true_peak_dbtp, null, 'dBTP'),
+        row('Peak-to-loudness (PLR)', L.plr_db, RL.plr_db, ref.plr_diff_db, 'dB'),
+        row('Loudness range', L.loudness_range_lu, RL.loudness_range_lu, ref.lra_diff_lu, 'LU'),
+        row('Side/mid (width)', r.stereo.side_to_mid_db, P.stereo.side_to_mid_db, ref.width_diff_db, 'dB'),
+        ref.tonal_difference_db != null
+          ? el('tr', {}, el('th', { text: 'Tonal difference' }), el('td'), el('td'),
+            el('td', { text: `${fmt(ref.tonal_difference_db)} dB RMS` })) : null)),
+    el('p', { class: 'muted small', text: 'The tonal balance chart uses the reference as its target curve, and the level target matches its loudness unless you choose another.' }),
+    ref.notes.length ? el('ul', { class: 'ref-notes' }, ref.notes.map(n => el('li', { text: n }))) : null);
+}
+
+const EXPORT_LABELS = {
+  apo: ['Equalizer APO', '.apo.txt'], audacity: ['Audacity EQ curve', '.audacity.xml'],
+  csv: ['Filters (CSV)', '.eq.csv'], sheet: ['Settings sheet (any DAW)', '.settings.md'], json: ['JSON', '.preset.json'],
+};
+
+async function doExport() {
+  showAlert('');
+  const chain = S.chain.map((s, i) => Object.assign(clone(s), { order: i + 1 }));
+  const skip = chain.filter((s, i) => !S.enabled[i]).map(s => String(s.order));
+  try {
+    const res = await api('POST', `/api/sessions/${S.sid}/export`, { chain, skip });
+    const links = res.files.map(name => {
+      const fmtName = Object.keys(EXPORT_LABELS).find(k => name.endsWith(EXPORT_LABELS[k][1]));
+      return el('a', { href: fileUrl(name, true), download: '', text: `⬇ ${fmtName ? EXPORT_LABELS[fmtName][0] : name}` });
+    });
+    $('#export-result').replaceChildren(el('div', { class: 'export-box' },
+      el('strong', { text: 'Presets for the chain as shown' }),
+      el('div', { class: 'muted small', text: 'Equalizer APO and Audacity get the EQ and filters; the settings sheet lists every step with values to dial into any plugin. Plugin-native preset files (FabFilter, Waves, iZotope…) are closed formats, so use the sheet or CSV for those.' }),
+      el('div', { class: 'downloads' }, links)));
+  } catch (e) {
+    showAlert(`Export failed: ${e.message}`);
+  }
 }
 
 // -------------------------------------------------------------------------- player
@@ -674,11 +771,11 @@ function updateEqCharts() {
   const lo = Math.floor(Math.min(...all) / 6) * 6, hi = Math.ceil(Math.max(...all) / 6) * 6;
   lineChart($('#spectrum-card'), {
     title: 'Tonal balance',
-    sub: `1/6-octave band level relative to 1 kHz, against the ${eq.reference_curve} reference. Balance error ${fmt(eq.balance_error_db)} dB.`,
+    sub: `1/6-octave band level relative to 1 kHz. Target: ${eq.reference_curve}. Balance error ${fmt(eq.balance_error_db)} dB.`,
     series: [
       { name: 'Measured', cls: 's1', x: fx, y: sp.measured_db },
       { name: 'After the chain (predicted)', cls: 's2', x: fx, y: predicted },
-      { name: `Reference (${eq.reference_curve})`, cls: 'ref', x: fx, y: sp.reference_db },
+      { name: S.data.report.reference ? 'Reference track' : `Reference (${eq.reference_curve})`, cls: 'ref', x: fx, y: sp.reference_db },
     ],
     xScale: 'log', xDomain: [20, 20000], xTicks: FREQ_TICKS, xFmt: fTick, xFmtTip: hz, xName: 'Frequency',
     yDomain: [lo, hi], yTicks: ticks(lo, hi, 6), yLabel: 'dB', yFmtTip: v => `${sgn(v)} dB`,

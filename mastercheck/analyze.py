@@ -9,21 +9,40 @@ from . import __version__, chain, dsp
 from .analyzers import content as content_mod
 from .analyzers import eq, feedback, loudness, noise, stereo
 from .audio import Audio, load
-from .targets import resolve_target
+from . import reference as reference_mod
+from .targets import CURVE_NAMES, GENRE_CURVES, resolve_target
 
 CONTENT_TYPES = ("music", "speech", "live")
 SEVERITY_ORDER = {"high": 0, "medium": 1, "low": 2}
 
 
-def analyze_file(path: str, content: str = "auto", target: str | None = None) -> dict:
-    return analyze_audio(load(path), content=content, target=target)
+def analyze_file(path: str, content: str = "auto", target: str | None = None,
+                 curve: str | None = None, reference=None) -> dict:
+    return analyze_audio(load(path), content=content, target=target, curve=curve, reference=reference)
 
 
-def analyze_audio(audio: Audio, content: str = "auto", target: str | None = None,
-                  progress=None) -> dict:
-    """`progress`, if given, is called with a short description of each stage."""
+def analyze_audio(audio: Audio, content: str = "auto", target: str | dict | None = None,
+                  progress=None, curve: str | None = None, reference=None) -> dict:
+    """Analyze a recording and build the suggested chain.
+
+    `target` is a target name or an already resolved target dict.
+    `progress`, if given, is called with a short description of each stage.
+    `curve` names a reference EQ curve (a content type or a genre) to use in
+    place of the content type's own. `reference` is a reference track (a path,
+    an Audio, or a profile from `reference.profile`): its tonal balance becomes
+    the EQ target and, unless `target` is given, its loudness the level target.
+    """
     if content not in CONTENT_TYPES + ("auto",):
         raise ValueError(f"content must be one of auto, {', '.join(CONTENT_TYPES)}")
+    if curve is not None and curve not in CURVE_NAMES:
+        raise ValueError(f"unknown curve {curve!r}; choose from {', '.join(CURVE_NAMES)}")
+    if curve and reference is not None:
+        raise ValueError("use either a reference curve or a reference track, not both")
+    say = progress or (lambda stage: None)
+    ref = None
+    if reference is not None:
+        say("Measuring the reference track")
+        ref = reference if isinstance(reference, dict) else reference_mod.profile(reference)
     say = progress or (lambda stage: None)
     say("Measuring the spectrum")
     mono = audio.mono()
@@ -36,6 +55,8 @@ def analyze_audio(audio: Audio, content: str = "auto", target: str | None = None
     quiet = np.mean([sp[2] for sp in specs], axis=0)
     guess = content_mod.classify(mono, audio.fs, freqs, psd)
     used = guess["label"] if content == "auto" else content
+    if content == "auto" and (curve in GENRE_CURVES or ref is not None):
+        used = "music"  # a genre curve or a reference track means music
 
     x24, fs24 = dsp.resample_to(mono, audio.fs, 24000)
     say("Checking hum, clipping and noise")
@@ -56,12 +77,17 @@ def analyze_audio(audio: Audio, content: str = "auto", target: str | None = None
             "duration_s": round(audio.duration, 2),
             **audio.info,
         },
-        "content": {"requested": content, "used": used, "detected": guess},
-        "target": resolve_target(target, used, audio.n_channels),
+        "content": {"requested": content, "used": used, "detected": guess, "curve": curve},
+        "target": (dict(target) if isinstance(target, dict)
+                   else reference_mod.target(ref) if ref is not None and target is None
+                   else resolve_target(target, used, audio.n_channels)),
         "loudness": loudness.analyze(audio),
         "noise": noise_r,
         "feedback": feedback_r,
-        "eq": eq.analyze(freqs, psd, audio.fs, used, x24, fs24, exclude_freqs=notched),
+        "eq": eq.analyze(freqs, psd, audio.fs, used, x24, fs24, exclude_freqs=notched,
+                         curve=reference_mod.curve(ref) if ref is not None else curve,
+                         curve_label=f"reference track ({ref['name']})" if ref is not None else None,
+                         curve_range=ref["range_hz"] if ref is not None else None),
         "stereo": stereo.analyze(audio),
     }
     issues, steps, notes = chain.build(report)
@@ -71,4 +97,7 @@ def analyze_audio(audio: Audio, content: str = "auto", target: str | None = None
     report["issues"] = issues
     report["chain"] = steps
     report["notes"] = notes
+    if ref is not None:
+        report["reference"] = reference_mod.compare(report, ref)
+        report["notes"] = notes + report["reference"]["notes"]
     return report

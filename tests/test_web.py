@@ -194,3 +194,58 @@ def test_aiff_gets_a_preview(server, tmp_path):
     assert not s["playable"]
     r, body = request(server, "GET", f"/api/sessions/{sid}/files/preview", raw=True)
     assert r.status == 200 and body[:4] == b"RIFF"
+
+
+def test_reference_curve_and_export(server, tmp_path):
+    data = wav_bytes(tmp_path)
+    st, cfg = request(server, "GET", "/api/config")
+    assert any(c["name"] == "rock" for c in cfg["curves"]) and "apo" in cfg["export_formats"]
+    st, up = request(server, "POST", "/api/sessions", body=data, headers={"X-Filename": "mix.wav"})
+    sid = up["id"]
+    # a genre curve
+    wait(server, request(server, "POST", f"/api/sessions/{sid}/analyze", {"curve": "rock"})[1])
+    s = request(server, "GET", f"/api/sessions/{sid}")[1]
+    assert s["report"]["eq"]["reference_curve"] == "rock" and s["meta"]["curve"] == "rock"
+    assert request(server, "POST", f"/api/sessions/{sid}/analyze", {"curve": "polka"})[0] == 400
+    assert request(server, "POST", f"/api/sessions/{sid}/analyze", {"use_reference": True})[0] == 400
+
+    # a reference track: louder copy -> reference loudness target
+    x, fs = sf.read(io_bytes(data), dtype="float32")
+    ref = tmp_path / "ref.wav"
+    sf.write(ref, x * 2, fs, subtype="PCM_24")
+    st, r = request(server, "POST", f"/api/sessions/{sid}/reference", body=ref.read_bytes(),
+                    headers={"X-Filename": "ref%20song.wav"})
+    assert st == 200 and r["meta"]["reference"]["name"] == "ref song.wav"
+    assert request(server, "POST", f"/api/sessions/{sid}/analyze",
+                   {"use_reference": True, "curve": "rock"})[0] == 400
+    wait(server, request(server, "POST", f"/api/sessions/{sid}/analyze", {"use_reference": True})[1])
+    s = request(server, "GET", f"/api/sessions/{sid}")[1]
+    rep = s["report"]
+    assert rep["target"]["name"] == "reference" and rep["reference"]["name"] == "ref song.wav"
+    assert rep["reference"]["loudness_diff_lu"] == pytest.approx(-6.0, abs=0.3)
+
+    # export the chain as shown, then download a preset
+    chain = rep["chain"]
+    st, ex = request(server, "POST", f"/api/sessions/{sid}/export", {"chain": chain, "skip": []})
+    assert st == 200 and "export.apo.txt" in ex["files"] and len(ex["files"]) == 5
+    r, body = request(server, "GET", f"/api/sessions/{sid}/files/export.apo.txt?download=1", raw=True)
+    assert r.status == 200 and body.startswith(b"# mastercheck EQ for mix.wav")
+    assert 'filename="mix.apo.txt"' in r.getheader("Content-Disposition")
+    assert request(server, "POST", f"/api/sessions/{sid}/export", {"chain": "x"})[0] == 400
+
+    # render to the reference target
+    wait(server, request(server, "POST", f"/api/sessions/{sid}/render",
+                         {"chain": chain, "target": "reference", "bit_depth": "24"})[1])
+    R = request(server, "GET", f"/api/sessions/{sid}")[1]["render"]
+    assert R["target"]["name"] == "reference"
+    assert R["after"]["integrated_lufs"] == pytest.approx(rep["target"]["integrated_lufs"], abs=0.5)
+
+    # removing the reference
+    st, r = request(server, "DELETE", f"/api/sessions/{sid}/reference")
+    assert st == 200 and "reference" not in r["meta"]
+    assert not list((tmp_path / "ws" / sid).glob("reference*"))
+
+
+def io_bytes(b):
+    import io
+    return io.BytesIO(b)

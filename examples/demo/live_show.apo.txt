@@ -1,0 +1,43 @@
+# mastercheck EQ for live_show.wav (48000 Hz)
+# Equalizer APO: paste into config.txt, or reference this file with Include:
+Preamp: -5.1 dB
+# De-hum: harmonic 1
+Filter 1: ON NO Fc 60 Hz Q 30
+# De-hum: harmonic 2
+Filter 2: ON NO Fc 120 Hz Q 30
+# De-hum: harmonic 3
+Filter 3: ON NO Fc 180 Hz Q 30
+# De-hum: harmonic 4
+Filter 4: ON NO Fc 240 Hz Q 30
+# De-hum: harmonic 5
+Filter 5: ON NO Fc 300 Hz Q 30
+# De-hum: harmonic 6
+Filter 6: ON NO Fc 360 Hz Q 30
+# De-hum: harmonic 7
+Filter 7: ON NO Fc 420 Hz Q 30
+# De-hum: harmonic 8
+Filter 8: ON NO Fc 480 Hz Q 30
+# De-hum: harmonic 9
+Filter 9: ON NO Fc 540 Hz Q 30
+# De-hum: harmonic 10
+Filter 10: ON NO Fc 600 Hz Q 30
+# De-hum: harmonic 11
+Filter 11: ON NO Fc 660 Hz Q 30
+# Feedback notches: dynamic in the chain (active 12.0-14.9 s, 40.1-41.5 s). APO filters are static, so this is OFF; turn it ON only if the feedback runs through the whole track
+Filter 12: OFF PK Fc 2511.9 Hz Gain -36.0 dB Q 24.00
+# Corrective / tonal EQ
+Filter 13: ON HSC Fc 12700 Hz Gain -6.0 dB Q 0.71
+# Corrective / tonal EQ
+Filter 14: ON PK Fc 4490 Hz Gain 4.0 dB Q 1.04
+# Corrective / tonal EQ
+Filter 15: ON LSC Fc 88.4 Hz Gain -5.0 dB Q 0.71
+# Corrective / tonal EQ
+Filter 16: ON PK Fc 397 Hz Gain -4.5 dB Q 1.20
+# Corrective / tonal EQ
+Filter 17: ON PK Fc 1000 Hz Gain -2.5 dB Q 4.00
+# Corrective / tonal EQ
+Filter 18: ON PK Fc 2520 Hz Gain 2.0 dB Q 0.74
+# Feedback re-check 1: notched 2512 Hz, 800 Hz: dynamic in the chain (active 12.4-14.9 s). APO filters are static, so this is OFF; turn it ON only if the feedback runs through the whole track
+Filter 19: OFF PK Fc 2511.9 Hz Gain -26.5 dB Q 24.00
+# Feedback re-check 1: notched 2512 Hz, 800 Hz: dynamic in the chain (active 25.4-29.0 s). APO filters are static, so this is OFF; turn it ON only if the feedback runs through the whole track
+Filter 20: OFF PK Fc 800 Hz Gain -27.3 dB Q 24.00
