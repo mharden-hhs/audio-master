@@ -1,0 +1,248 @@
+{
+  "input": "examples/demo/live_show.wav",
+  "output": "examples/demo/live_show.mastered.wav",
+  "steps": [
+    {
+      "order": 1,
+      "name": "De-hum",
+      "status": "applied",
+      "seconds": 0.14
+    },
+    {
+      "order": 2,
+      "name": "Feedback notches",
+      "status": "applied",
+      "seconds": 0.16
+    },
+    {
+      "order": 3,
+      "name": "De-clip",
+      "status": "applied",
+      "seconds": 0.1
+    },
+    {
+      "order": 4,
+      "name": "Noise reduction",
+      "status": "applied",
+      "seconds": 0.7
+    },
+    {
+      "order": 5,
+      "name": "Corrective / tonal EQ",
+      "status": "applied",
+      "seconds": 0.08
+    },
+    {
+      "order": null,
+      "name": "Feedback re-check 1: notched 2512 Hz, 800 Hz",
+      "status": "applied",
+      "seconds": 0.18,
+      "bands": [
+        {
+          "type": "dynamic_notch",
+          "freq_hz": 2511.9,
+          "q": 24.0,
+          "gain_db": -26.5,
+          "note": "Feedback is brief: use a dynamic notch, or automate/spectral-repair the listed times.",
+          "occurrences": [
+            {
+              "start_s": 12.37,
+              "end_s": 14.89
+            }
+          ]
+        },
+        {
+          "type": "dynamic_notch",
+          "freq_hz": 800.0,
+          "q": 24.0,
+          "gain_db": -27.3,
+          "note": "Feedback is brief: use a dynamic notch, or automate/spectral-repair the listed times.",
+          "occurrences": [
+            {
+              "start_s": 25.39,
+              "end_s": 28.97
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "order": 6,
+      "name": "Loudness + true-peak limiter",
+      "status": "applied",
+      "seconds": 1.76,
+      "input_gain_db": 0.58,
+      "passes": 1,
+      "result_lufs": -14.01
+    }
+  ],
+  "preview": {
+    "html": "live_show.mastered.ab.html",
+    "a": "live_show.mastered.A-original.wav",
+    "b": "live_show.mastered.B-processed.wav",
+    "level_lufs": -14.0
+  },
+  "target": {
+    "name": "streaming",
+    "integrated_lufs": -14.0,
+    "true_peak_dbtp": -1.0,
+    "description": "Spotify / YouTube / Tidal"
+  },
+  "chain": [
+    {
+      "name": "De-hum",
+      "processor": "dehum",
+      "params": {
+        "fundamental_hz": 60.0,
+        "harmonics": 11,
+        "q": 30
+      },
+      "reason": "Steady tonal peaks at multiples of the mains frequency. Use a de-hum plugin, or a comb of narrow notches.",
+      "confidence": "high",
+      "order": 1
+    },
+    {
+      "name": "Feedback notches",
+      "processor": "eq",
+      "params": {
+        "bands": [
+          {
+            "type": "dynamic_notch",
+            "freq_hz": 2511.9,
+            "q": 24.0,
+            "gain_db": -36.0,
+            "note": "Feedback is brief: use a dynamic notch, or automate/spectral-repair the listed times.",
+            "occurrences": [
+              {
+                "start_s": 12.03,
+                "end_s": 14.93
+              },
+              {
+                "start_s": 40.06,
+                "end_s": 41.47
+              }
+            ]
+          }
+        ]
+      },
+      "reason": "Narrow, pitch-stable peaks without harmonics. Check the listed times by ear before cutting.",
+      "confidence": "high",
+      "order": 2
+    },
+    {
+      "name": "De-clip",
+      "processor": "declip",
+      "params": {
+        "severity": "severe"
+      },
+      "reason": "Rebuilds flattened peaks. Severe clipping cannot be fully repaired; re-record or re-export from the session if possible.",
+      "confidence": "high",
+      "order": 3
+    },
+    {
+      "name": "Noise reduction",
+      "processor": "denoise",
+      "params": {
+        "reduction_db": 6,
+        "strength": "light",
+        "learn_from": "quietest passages"
+      },
+      "reason": "Use a spectral denoiser; go lighter if you hear watery artifacts.",
+      "confidence": "low",
+      "order": 4
+    },
+    {
+      "name": "Corrective / tonal EQ",
+      "processor": "eq",
+      "params": {
+        "bands": [
+          {
+            "type": "highshelf",
+            "freq_hz": 12700.0,
+            "gain_db": -6.0,
+            "q": 0.71
+          },
+          {
+            "type": "peak",
+            "freq_hz": 4490.0,
+            "gain_db": 4.0,
+            "q": 1.04
+          },
+          {
+            "type": "lowshelf",
+            "freq_hz": 88.4,
+            "gain_db": -5.0,
+            "q": 0.71
+          },
+          {
+            "type": "peak",
+            "freq_hz": 397.0,
+            "gain_db": -4.5,
+            "q": 1.2
+          },
+          {
+            "type": "peak",
+            "freq_hz": 1000.0,
+            "gain_db": -2.5,
+            "q": 4.0
+          },
+          {
+            "type": "peak",
+            "freq_hz": 2520.0,
+            "gain_db": 2.0,
+            "q": 0.74
+          }
+        ]
+      },
+      "reason": "Moves the long-term spectrum about 75% of the way to a live reference curve. Treat as a starting point and trust your ears.",
+      "confidence": "medium",
+      "order": 5
+    },
+    {
+      "name": "Loudness + true-peak limiter",
+      "processor": "limiter",
+      "params": {
+        "input_gain_db": -4.6,
+        "ceiling_dbtp": -1.0,
+        "expected_gain_reduction_db": 0.0,
+        "lookahead_ms": 5,
+        "release_ms": 100
+      },
+      "reason": "Reach -14.0 LUFS for Spotify / YouTube / Tidal. Re-measure after the earlier steps, since they change loudness.",
+      "confidence": "high",
+      "order": 6
+    }
+  ],
+  "before": {
+    "integrated_lufs": -9.3976,
+    "true_peak_dbtp": 1.5131,
+    "loudness_range_lu": 4.8414,
+    "feedback": [
+      2512
+    ],
+    "hum": true,
+    "clipping_events": 1032,
+    "noise_floor_dbfs": -33.0,
+    "tonal_balance_error_db": 5.0,
+    "issues": {
+      "high": 3,
+      "medium": 2,
+      "low": 5
+    }
+  },
+  "after": {
+    "integrated_lufs": -14.0104,
+    "true_peak_dbtp": -1.1,
+    "loudness_range_lu": 1.2203,
+    "feedback": [],
+    "hum": false,
+    "clipping_events": 0,
+    "noise_floor_dbfs": null,
+    "tonal_balance_error_db": 3.5,
+    "issues": {
+      "high": 0,
+      "medium": 0,
+      "low": 2
+    }
+  }
+}

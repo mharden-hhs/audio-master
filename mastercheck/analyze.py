@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import os
 
+import numpy as np
+
 from . import __version__, chain, dsp
 from .analyzers import content as content_mod
 from .analyzers import eq, feedback, loudness, noise, stereo
@@ -21,7 +23,13 @@ def analyze_audio(audio: Audio, content: str = "auto", target: str | None = None
     if content not in CONTENT_TYPES + ("auto",):
         raise ValueError(f"content must be one of auto, {', '.join(CONTENT_TYPES)}")
     mono = audio.mono()
-    freqs, psd, quiet = dsp.ltas(mono, audio.fs, quiet_below=1100)
+    # Average the channels' spectra rather than analyzing the downmix: a small
+    # delay between channels comb-filters the downmix (a notch at 2 kHz for
+    # 0.25 ms) that no one listening in stereo hears.
+    specs = [dsp.ltas(audio.data[:, c], audio.fs, quiet_below=1100) for c in range(audio.n_channels)]
+    freqs = specs[0][0]
+    psd = np.mean([sp[1] for sp in specs], axis=0)
+    quiet = np.mean([sp[2] for sp in specs], axis=0)
     guess = content_mod.classify(mono, audio.fs, freqs, psd)
     used = guess["label"] if content == "auto" else content
 

@@ -1,4 +1,4 @@
-"""Build two synthetic demo recordings and analyze them.
+"""Build two synthetic demo recordings, analyze them and render the live one.
 
     python examples/make_demo.py [OUT_DIR]
 
@@ -14,6 +14,7 @@ import soundfile as sf
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from tests import synth  # noqa: E402
+from mastercheck import cli  # noqa: E402
 from mastercheck.analyze import analyze_file  # noqa: E402
 from mastercheck.report import to_json, to_markdown  # noqa: E402
 
@@ -32,8 +33,12 @@ y = np.clip(y * 2.2, -1, 1)
 for name, sig, content, subtype in (("clean_band", x, "music", "PCM_24"),
                                     ("live_show", y, "live", "PCM_16")):
     wav = out / f"{name}.wav"
-    sf.write(wav, np.stack([sig, np.roll(sig, 300) * 0.95], 1), fs, subtype=subtype)
+    sf.write(wav, np.stack([sig, np.roll(sig, 12) * 0.95], 1), fs, subtype=subtype)
     report = analyze_file(str(wav), content=content)
     (out / f"{name}_report.md").write_text(to_markdown(report), encoding="utf-8")
     (out / f"{name}_report.json").write_text(to_json(report), encoding="utf-8")
     print(f"wrote {wav} and its reports")
+
+# Phase 2: apply the suggested chain to the live recording (+ A/B preview)
+cli.main(["render", str(out / "live_show.wav"), "--content", "live", "--quiet"])
+print(f"rendered {out / 'live_show.mastered.wav'} (see live_show.mastered.render.md)")

@@ -4,7 +4,9 @@ Analyze an exported recording and get a concrete, ordered list of processing
 suggestions: feedback notches, hum removal, clipping repair, noise reduction, an
 EQ curve, dynamics, stereo fixes and a loudness target.
 
-This is **Phase 1**: analysis and suggestions only. Nothing is applied to your audio.
+- **Phase 1 — analyze:** `mastercheck FILE` measures the recording and suggests the chain.
+- **Phase 2 — render:** `mastercheck render FILE` applies that chain, hits the loudness target,
+  re-analyzes the result and writes a loudness-matched A/B preview.
 
 ## Install
 
@@ -31,6 +33,49 @@ mastercheck *.wav --json reports/ --quiet       # batch: one report per file
 
 See `examples/demo/` for sample reports, and `python examples/make_demo.py` to rebuild them.
 
+## Render (Phase 2)
+
+```bash
+mastercheck render show.wav --content live
+mastercheck render show.wav --skip denoise,4 --bit-depth 16 -o show_cd.wav
+mastercheck show.wav --json r.json      # save the suggestions, edit any step's params...
+mastercheck render show.wav --chain r.json   # ...then render exactly that chain
+```
+
+| Option | Meaning |
+|---|---|
+| `-o, --output` | Output file. Default `<name>.mastered.wav` next to the input; the input is never overwritten. |
+| `--skip STEPS` | Leave steps out, by number, name or processor (`--skip 3,denoise`). |
+| `--chain REPORT.json` | Use the chain (and target) from a saved, possibly hand-edited, analysis report. |
+| `--bit-depth 16\|24\|32f` | 16-bit gets TPDF dither. Default 24. |
+| `--no-preview`, `--no-verify` | Skip the A/B files / the re-analysis. |
+
+It writes, next to the output:
+
+- `*.A-original.wav` and `*.B-processed.wav`: both at the **same integrated loudness**, so you
+  judge the processing and not the volume. `*.ab.html` plays them with instant, in-sync switching
+  (A/B keys or Tab).
+- `*.render.md` / `*.render.json`: what each step did and a before/after table (loudness,
+  true peak, feedback, hum, clipping, noise floor, tonal balance, open issues).
+
+How each step is done (all in numpy/scipy, nothing to install):
+
+| Step | Implementation |
+|---|---|
+| Trim / fade | Cut and raised-cosine fades; later time-based steps are shifted to match. |
+| Polarity, balance | Channel inversion; equal-and-opposite channel gains. |
+| DC, high-pass | Butterworth high-pass (5 Hz for DC; suggested frequency and slope otherwise). |
+| De-hum | Cascade of narrow notches (Q 30) at the mains frequency and its harmonics. |
+| Feedback notches | Narrow, deep peaking cuts. Static ones run all the time; dynamic ones fade in 0.3 s before each detected occurrence and out 0.5 s after. **Then the feedback detector runs again on the processed audio** and notches anything left, up to three passes: it catches howls the first analysis underestimated and ones that clipping hid until de-clip removed it. |
+| De-clip | Each flat run is rebuilt with a cubic Hermite curve that matches the waveform's slope into and out of the clip, damped and capped at +6 dB. On dense material where the true peak can't be known, it does roughly nothing rather than inventing peaks. |
+| Noise reduction | Spectral subtraction against a profile learned from the quietest 10% of frames, with a gain floor (the suggested reduction) and time/frequency smoothing. |
+| EQ | The suggested biquads (RBJ cookbook). |
+| De-esser | Zero-phase split above ~0.7× the sibilance frequency; the high band is turned down when its share of the energy jumps above typical. |
+| Compressor | Stereo-linked RMS detector, soft knee, attack/release. With a target amount of gain reduction, the threshold is set so the loud passages get that much. |
+| Leveler | Slow gain riding toward the median short-term loudness; gain is held through pauses so noise isn't pumped up. |
+| Mono bass | Removes the side signal below the corner with a zero-phase low-pass. |
+| Limiter | Lookahead true-peak limiter on 4×-oversampled block peaks. Its input gain is re-derived from the processed audio and refined until the result is within 0.2 LU of the target. |
+
 ## What it checks
 
 | Area | How | Suggests |
@@ -52,11 +97,12 @@ limiter.
 ## Accuracy and limits
 
 - Integrated loudness matches `pyloudnorm` to within 0.1 LU, and the BS.1770 sine reference is exact at 44.1, 48 and 96 kHz.
-- The detectors are tested on synthetic signals with known problems (`pytest`, 40 tests). Feedback detection is tested to catch howls, including several frequencies at once and howls under a band, while ignoring steady notes, vibrato and chord progressions. **They have not yet been tuned on real recordings.** Expect to adjust thresholds once you run your own material through them.
+- The detectors and processors are tested on synthetic signals with known problems (`pytest`, 62 tests). Feedback detection is tested to catch howls, including several frequencies at once and howls under a band, while ignoring steady notes, vibrato and chord progressions. **They have not yet been tuned on real recordings.** Expect to adjust thresholds once you run your own material through them.
 - Things that can still fool the feedback detector: very pure sustained tones (sine synths, some organs, test tones) look like feedback, and feedback buried under heavy clipping can be missed.
 - The reference EQ curves in `mastercheck/targets.py` are approximate averages, a starting point and not a rule.
 - Clipping in MP3/AAC files is hard to detect, because the codec smooths the flat tops.
-- Memory: the decoded audio is held in RAM. A 10-minute stereo 48 kHz file takes about 14 s and peaks at about 0.75 GB; an hour needs a few GB.
+- De-clip is good on tonal material and moderate clipping and deliberately conservative on dense material. Noise reduction is basic spectral subtraction: fine for steady hiss and hum-free room tone, while dedicated tools (iZotope RX, etc.) do better on changing noise.
+- Speed and memory: the decoded audio is held in RAM. For a 10-minute stereo 48 kHz file, analysis takes about 14 s (0.75 GB peak) and a full render with verification and A/B about 70 s (1.6 GB peak). An hour of stereo needs roughly 8–10 GB to render; chunked streaming is on the list.
 - Surround files are measured with every channel at weight 1.0 (no LFE handling).
 
 ## Layout
@@ -69,13 +115,15 @@ mastercheck/
   analyzers/        loudness, feedback, noise, eq, stereo, content
   chain.py          measurements -> issues + ordered processing chain
   report.py         Markdown / JSON output
+  processors.py     one function per chain step (Phase 2)
+  render.py         run the chain, loudness loop, feedback re-check, verify, A/B levels
+  preview.py        the A/B player page
   cli.py            command line
 tests/              synthetic signals + tests
 examples/           demo generator and sample reports
 ```
 
-## Next (Phase 2+)
+## Next
 
-Render the suggested chain (e.g. with Spotify's `pedalboard`) with a
-loudness-matched A/B preview; a web UI over the JSON; real-recording calibration
-of the thresholds; reference-track matching; preset export for DAWs and plugins.
+Real-recording calibration of the thresholds; chunked streaming for long files; a web UI
+over the JSON (Phase 3); reference-track matching; preset export for DAWs and plugins.

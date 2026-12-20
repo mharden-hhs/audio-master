@@ -224,7 +224,9 @@ def analyze(x: np.ndarray, fs: int, duration_s: float, exclude_freqs=()) -> dict
                 "type": "notch" if static else "dynamic_notch",
                 "freq_hz": round(freq, 1),
                 "q": 16.0 if prom < 25 else 24.0,
-                "gain_db": -round(float(np.clip(prom - 6, 6, 15)), 1),
+                # Narrow cuts cost little musically; a brief dynamic notch can go deeper than a
+                # permanent one. Leave ~6 dB so the frequency isn't hollowed out.
+                "gain_db": -round(float(np.clip(prom - 6, 6, 24 if static else 36)), 1),
                 "note": ("Feedback occurs often or for long stretches: use a static notch."
                          if static else
                          "Feedback is brief: use a dynamic notch, or automate/spectral-repair the listed times."),

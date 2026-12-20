@@ -16,6 +16,12 @@ def dc_offset(audio) -> dict:
     }
 
 
+# Clipped samples sit exactly at the clip level. Allow only rounding error:
+# a 0.1% tolerance also matches the gently rounded crests of loud bass notes,
+# which every limited master has plenty of.
+FLAT_TOLERANCE = 1 - 1e-5
+
+
 def clipping(audio) -> dict:
     events = clipped = 0
     peak_all = 0.0
@@ -25,7 +31,7 @@ def clipping(audio) -> dict:
         peak_all = max(peak_all, peak)
         if peak < 0.05:
             continue
-        thr = peak * 0.999
+        thr = peak * FLAT_TOLERANCE
         carry = 0  # length of a flat run continuing from the previous chunk
         for i in range(0, len(col), dsp.CHUNK):
             mask = (np.abs(col[i:i + dsp.CHUNK]) >= thr).astype(np.int8)
@@ -197,7 +203,7 @@ def noise_floor(mono, fs, content) -> dict:
                          "broadband" if tilt > -18 else "low-frequency (HVAC, traffic, rumble)")
 
     recommend = None
-    if has_gaps and floor > -75:
+    if has_gaps and floor > -75 and snr >= 12:  # closer than that, the 'floor' is the signal
         threshold = 40 if content == "speech" else 30
         if snr < threshold:
             if snr >= threshold - 5:
