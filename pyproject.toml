@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mastercheck"
+version = "0.1.0"
+description = "Analyze a recording and suggest feedback removal, EQ and mastering steps"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.24", "scipy>=1.10", "soundfile>=0.12"]
+
+[project.optional-dependencies]
+test = ["pytest", "pyloudnorm"]
+
+[project.scripts]
+mastercheck = "mastercheck.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["mastercheck*"]

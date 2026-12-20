@@ -1,0 +1,642 @@
+{
+  "tool": {
+    "name": "mastercheck",
+    "version": "0.1.0"
+  },
+  "file": {
+    "path": "examples/demo/clean_band.wav",
+    "name": "clean_band.wav",
+    "sample_rate": 48000,
+    "channels": 2,
+    "duration_s": 60.0,
+    "format": "WAV",
+    "subtype": "PCM_24",
+    "decoder": "libsndfile"
+  },
+  "content": {
+    "requested": "music",
+    "used": "music",
+    "detected": {
+      "label": "music",
+      "confidence": "low",
+      "features": {
+        "pause_ratio": 0.0,
+        "syllabic_modulation": 0.696,
+        "low_end_rel_db": -1.9
+      }
+    }
+  },
+  "target": {
+    "name": "streaming",
+    "integrated_lufs": -14.0,
+    "true_peak_dbtp": -1.0,
+    "description": "Spotify / YouTube / Tidal"
+  },
+  "loudness": {
+    "integrated_lufs": -17.0876,
+    "loudness_range_lu": 0.4548,
+    "momentary_max_lufs": -16.1113,
+    "short_term_max_lufs": -16.7333,
+    "short_term_median_lufs": -17.0513,
+    "sample_peak_dbfs": -2.9698,
+    "true_peak_dbtp": -2.9643,
+    "rms_dbfs": -17.9563,
+    "crest_factor_db": 14.9865,
+    "plr_db": 14.1233,
+    "timeline": {
+      "hop_s": 1.0,
+      "short_term_lufs": [
+        -16.8,
+        -16.9,
+        -17.1,
+        -17.1,
+        -17.1,
+        -17.0,
+        -16.9,
+        -16.8,
+        -16.9,
+        -17.1,
+        -17.2,
+        -17.2,
+        -17.0,
+        -16.8,
+        -16.9,
+        -17.1,
+        -17.2,
+        -17.1,
+        -17.0,
+        -17.0,
+        -17.1,
+        -17.2,
+        -17.2,
+        -17.0,
+        -16.9,
+        -16.9,
+        -17.1,
+        -17.2,
+        -17.1,
+        -16.9,
+        -16.9,
+        -17.1,
+        -17.3,
+        -17.3,
+        -17.3,
+        -17.3,
+        -17.1,
+        -16.9,
+        -16.8,
+        -17.0,
+        -17.3,
+        -17.3,
+        -17.2,
+        -17.1,
+        -16.9,
+        -16.8,
+        -16.8,
+        -16.9,
+        -17.1,
+        -17.2,
+        -17.2,
+        -17.1,
+        -16.9,
+        -16.8,
+        -16.8,
+        -16.7,
+        -17.6,
+        -18.6
+      ]
+    }
+  },
+  "noise": {
+    "dc_offset": {
+      "per_channel": [
+        0.0014,
+        0.0013
+      ],
+      "worst_dbfs": -57.1,
+      "detected": false
+    },
+    "clipping": {
+      "detected": false,
+      "severity": "none",
+      "events": 0,
+      "events_per_minute": 0.0,
+      "clipped_sample_fraction": 0.0,
+      "peak_dbfs": -2.97,
+      "below_full_scale": false
+    },
+    "hum": {
+      "detected": false,
+      "fundamental_hz": 50.0,
+      "harmonics": [
+        {
+          "freq_hz": 50.0,
+          "prominence_db": 0.7
+        },
+        {
+          "freq_hz": 100.0,
+          "prominence_db": 2.8
+        },
+        {
+          "freq_hz": 150.0,
+          "prominence_db": 5.2
+        },
+        {
+          "freq_hz": 200.0,
+          "prominence_db": 6.5
+        },
+        {
+          "freq_hz": 250.0,
+          "prominence_db": 5.3
+        },
+        {
+          "freq_hz": 300.0,
+          "prominence_db": 11.1
+        },
+        {
+          "freq_hz": 350.0,
+          "prominence_db": 24.4
+        },
+        {
+          "freq_hz": 400.0,
+          "prominence_db": 8.9
+        },
+        {
+          "freq_hz": 450.0,
+          "prominence_db": 7.1
+        },
+        {
+          "freq_hz": 500.0,
+          "prominence_db": 6.9
+        },
+        {
+          "freq_hz": 550.0,
+          "prominence_db": 10.1
+        },
+        {
+          "freq_hz": 600.0,
+          "prominence_db": 9.9
+        }
+      ],
+      "score": 84.9,
+      "control_score": 41.0,
+      "found_in": "whole recording"
+    },
+    "rumble": {
+      "subsonic_rel_db": -37.8,
+      "band_20_40_rel_db": -14.1,
+      "band_20_70_rel_db": -4.0,
+      "detected": false,
+      "suggested_hpf_hz": null,
+      "reason": null
+    },
+    "noise_floor": {
+      "estimated": true,
+      "noise_floor_dbfs": -25.7,
+      "signal_level_dbfs": -12.5,
+      "snr_db": 13.3,
+      "has_quiet_gaps": false,
+      "character": "low-frequency (HVAC, traffic, rumble)",
+      "recommend_reduction": null,
+      "confidence": "low"
+    },
+    "edge_silence": {
+      "leading_s": 0.0,
+      "trailing_s": 0.0,
+      "all_silent": false
+    }
+  },
+  "feedback": {
+    "detected": false,
+    "events": [],
+    "tracks_considered": 1530
+  },
+  "eq": {
+    "measured": true,
+    "reference_curve": "music",
+    "balance_error_db": 5.2,
+    "bands": [
+      {
+        "type": "highshelf",
+        "freq_hz": 12700.0,
+        "gain_db": -6.0,
+        "q": 0.71
+      },
+      {
+        "type": "peak",
+        "freq_hz": 4490.0,
+        "gain_db": 4.0,
+        "q": 1.04
+      },
+      {
+        "type": "peak",
+        "freq_hz": 157.0,
+        "gain_db": 4.0,
+        "q": 1.4
+      },
+      {
+        "type": "peak",
+        "freq_hz": 78.7,
+        "gain_db": -5.5,
+        "q": 0.92
+      },
+      {
+        "type": "peak",
+        "freq_hz": 445.0,
+        "gain_db": -4.5,
+        "q": 0.92
+      },
+      {
+        "type": "lowshelf",
+        "freq_hz": 31.2,
+        "gain_db": 3.0,
+        "q": 0.71
+      }
+    ],
+    "zones": [
+      {
+        "zone": "low end",
+        "deviation_db": 5.0,
+        "verdict": "boomy / heavy low end"
+      },
+      {
+        "zone": "mud",
+        "deviation_db": 3.6,
+        "verdict": "muddy / thick low-mids"
+      },
+      {
+        "zone": "harshness",
+        "deviation_db": -6.7,
+        "verdict": "dull / lacking presence"
+      },
+      {
+        "zone": "air",
+        "deviation_db": 6.1,
+        "verdict": "brittle top end"
+      }
+    ],
+    "notes": [],
+    "spectrum": {
+      "freq_hz": [
+        27.8,
+        31.2,
+        35.1,
+        39.4,
+        44.2,
+        49.6,
+        55.7,
+        62.5,
+        70.2,
+        78.7,
+        88.4,
+        99.2,
+        111.4,
+        125.0,
+        140.3,
+        157.5,
+        176.8,
+        198.4,
+        222.7,
+        250.0,
+        280.6,
+        315.0,
+        353.6,
+        396.9,
+        445.4,
+        500.0,
+        561.2,
+        630.0,
+        707.1,
+        793.7,
+        890.9,
+        1000.0,
+        1122.5,
+        1259.9,
+        1414.2,
+        1587.4,
+        1781.8,
+        2000.0,
+        2244.9,
+        2519.8,
+        2828.4,
+        3174.8,
+        3563.6,
+        4000.0,
+        4489.8,
+        5039.7,
+        5656.9,
+        6349.6,
+        7127.2,
+        8000.0,
+        8979.7,
+        10079.4,
+        11313.7,
+        12699.2,
+        14254.4,
+        16000.0,
+        17959.4
+      ],
+      "measured_db": [
+        -8.0,
+        -5.5,
+        2.8,
+        11.3,
+        16.3,
+        10.0,
+        10.1,
+        11.9,
+        13.3,
+        13.3,
+        13.0,
+        11.4,
+        8.3,
+        3.6,
+        -2.8,
+        -15.5,
+        -3.0,
+        3.4,
+        9.4,
+        10.8,
+        6.3,
+        -3.8,
+        4.5,
+        11.0,
+        7.4,
+        8.2,
+        4.9,
+        -1.5,
+        3.3,
+        -1.9,
+        5.3,
+        6.4,
+        3.1,
+        2.3,
+        -2.0,
+        0.8,
+        -9.5,
+        -3.0,
+        -5.1,
+        -5.1,
+        -13.5,
+        -9.0,
+        -15.0,
+        -15.9,
+        -15.9,
+        -16.4,
+        -15.9,
+        -13.3,
+        -11.2,
+        -10.9,
+        -9.9,
+        -7.1,
+        -8.6,
+        -7.4,
+        -6.2,
+        -5.7,
+        -7.1
+      ],
+      "reference_db": [
+        -1.8,
+        0.4,
+        2.5,
+        4.7,
+        5.5,
+        6.1,
+        6.6,
+        6.9,
+        6.7,
+        6.5,
+        6.2,
+        6.0,
+        5.5,
+        5.0,
+        4.5,
+        4.0,
+        3.5,
+        3.0,
+        2.8,
+        2.5,
+        2.3,
+        2.0,
+        1.8,
+        1.5,
+        1.3,
+        1.0,
+        0.8,
+        0.7,
+        0.5,
+        0.3,
+        0.2,
+        0.0,
+        -0.3,
+        -0.7,
+        -1.0,
+        -1.3,
+        -1.7,
+        -2.0,
+        -2.5,
+        -3.0,
+        -3.5,
+        -4.0,
+        -4.5,
+        -5.0,
+        -5.7,
+        -6.3,
+        -7.0,
+        -7.7,
+        -8.3,
+        -9.0,
+        -10.1,
+        -11.3,
+        -12.4,
+        -14.0,
+        -16.0,
+        -18.0,
+        -22.1
+      ],
+      "eq_curve_db": [
+        0.86,
+        0.31,
+        -0.3,
+        -0.97,
+        -1.68,
+        -2.44,
+        -3.24,
+        -4.01,
+        -4.57,
+        -4.7,
+        -4.25,
+        -3.3,
+        -2.05,
+        -0.66,
+        0.65,
+        1.39,
+        1.19,
+        0.41,
+        -0.46,
+        -1.29,
+        -2.08,
+        -2.87,
+        -3.62,
+        -4.21,
+        -4.45,
+        -4.27,
+        -3.75,
+        -3.1,
+        -2.46,
+        -1.9,
+        -1.43,
+        -1.05,
+        -0.72,
+        -0.45,
+        -0.2,
+        0.04,
+        0.29,
+        0.56,
+        0.89,
+        1.28,
+        1.78,
+        2.38,
+        3.06,
+        3.66,
+        3.91,
+        3.64,
+        2.99,
+        2.23,
+        1.5,
+        0.83,
+        0.17,
+        -0.59,
+        -1.54,
+        -2.69,
+        -3.94,
+        -5.01,
+        -5.67
+      ]
+    },
+    "sibilance": {
+      "measured": true,
+      "burst_excess_db": 19.0,
+      "typical_freq_hz": 6980.0,
+      "detected": true
+    }
+  },
+  "stereo": {
+    "channels": 2,
+    "dual_mono": false,
+    "correlation": -0.303,
+    "worst_block_correlation": -0.381,
+    "low_end_correlation": -0.438,
+    "balance_db": 0.45,
+    "side_to_mid_db": 2.7,
+    "low_end_side_db": -1.4,
+    "mono_fold_down_db": -4.6,
+    "polarity_inverted": false
+  },
+  "issues": [
+    {
+      "severity": "medium",
+      "area": "stereo",
+      "message": "Wide or out-of-phase low end (below 120 Hz)."
+    },
+    {
+      "severity": "low",
+      "area": "tone",
+      "message": "Boomy / heavy low end (+5.0 dB vs reference)."
+    },
+    {
+      "severity": "low",
+      "area": "tone",
+      "message": "Muddy / thick low-mids (+3.6 dB vs reference)."
+    },
+    {
+      "severity": "low",
+      "area": "tone",
+      "message": "Dull / lacking presence (-6.7 dB vs reference)."
+    },
+    {
+      "severity": "low",
+      "area": "tone",
+      "message": "Brittle top end (+6.1 dB vs reference)."
+    },
+    {
+      "severity": "low",
+      "area": "level",
+      "message": "Loudness -17.1 LUFS vs target -14.0 LUFS (+3.1 dB)."
+    }
+  ],
+  "chain": [
+    {
+      "name": "Corrective / tonal EQ",
+      "processor": "eq",
+      "params": {
+        "bands": [
+          {
+            "type": "highshelf",
+            "freq_hz": 12700.0,
+            "gain_db": -6.0,
+            "q": 0.71
+          },
+          {
+            "type": "peak",
+            "freq_hz": 4490.0,
+            "gain_db": 4.0,
+            "q": 1.04
+          },
+          {
+            "type": "peak",
+            "freq_hz": 157.0,
+            "gain_db": 4.0,
+            "q": 1.4
+          },
+          {
+            "type": "peak",
+            "freq_hz": 78.7,
+            "gain_db": -5.5,
+            "q": 0.92
+          },
+          {
+            "type": "peak",
+            "freq_hz": 445.0,
+            "gain_db": -4.5,
+            "q": 0.92
+          },
+          {
+            "type": "lowshelf",
+            "freq_hz": 31.2,
+            "gain_db": 3.0,
+            "q": 0.71
+          }
+        ]
+      },
+      "reason": "Moves the long-term spectrum about 75% of the way to a music reference curve. Treat as a starting point and trust your ears.",
+      "confidence": "medium",
+      "order": 1
+    },
+    {
+      "name": "Mono bass",
+      "processor": "stereo_imager",
+      "params": {
+        "mono_below_hz": 120
+      },
+      "reason": "Out-of-phase bass weakens on mono speakers and clubs.",
+      "confidence": "medium",
+      "order": 2
+    },
+    {
+      "name": "Loudness + true-peak limiter",
+      "processor": "limiter",
+      "params": {
+        "input_gain_db": 3.1,
+        "ceiling_dbtp": -1.0,
+        "expected_gain_reduction_db": 1.1,
+        "lookahead_ms": 5,
+        "release_ms": 100
+      },
+      "reason": "Reach -14.0 LUFS for Spotify / YouTube / Tidal. Re-measure after the earlier steps, since they change loudness.",
+      "confidence": "high",
+      "order": 3
+    }
+  ],
+  "notes": []
+}
