@@ -7,6 +7,8 @@ EQ curve, dynamics, stereo fixes and a loudness target.
 - **Phase 1 — analyze:** `mastercheck FILE` measures the recording and suggests the chain.
 - **Phase 2 — render:** `mastercheck render FILE` applies that chain, hits the loudness target,
   re-analyzes the result and writes a loudness-matched A/B preview.
+- **Phase 3 — web UI:** `mastercheck ui` opens a local page to upload a file, review the findings
+  and charts, edit the chain, render, and compare A/B in the browser.
 
 ## Install
 
@@ -32,6 +34,33 @@ mastercheck *.wav --json reports/ --quiet       # batch: one report per file
 | `--md PATH` | The human-readable report that is also printed to the terminal. |
 
 See `examples/demo/` for sample reports, and `python examples/make_demo.py` to rebuild them.
+
+## Web UI (Phase 3)
+
+```bash
+mastercheck ui                     # opens http://localhost:8765/
+mastercheck ui --port 0 --no-browser --workspace ~/mastering-sessions
+```
+
+Drop a recording on the page (choose the material and delivery target first, or re-analyze
+later). You get:
+
+- **Summary tiles:** loudness vs the target, true peak vs the ceiling, loudness range and issue counts.
+- **Waveform** with each feedback occurrence marked. Click it to seek.
+- **Findings** by severity, each with an icon and a label.
+- **Charts:** tonal balance (measured, reference curve, and the predicted result of the enabled
+  chain), the combined EQ curve, and short-term loudness against the target. Each chart has a
+  hover readout and a table view, and works in light and dark mode.
+- **Chain editor:** turn steps on or off, change their settings, and edit, add or remove EQ and
+  notch bands. The spectrum and EQ charts update as you type.
+- **Render** to any target at 16-, 24- or 32-bit float. Then you get a before/after table, what
+  still needs checking, downloads, and an A/B switch in the player. Both versions play at the
+  same loudness, and switching keeps your place (keys: Space, A, B, ←/→).
+
+Everything stays on your computer. Uploads and results go in one folder per file under the
+workspace (default `~/.mastercheck/sessions`), so you can reopen recent files or delete them from
+the start page. The server uses only the Python standard library. It listens on 127.0.0.1 and has
+no login, so only pass `--host` for a network you trust.
 
 ## Render (Phase 2)
 
@@ -119,11 +148,13 @@ mastercheck/
   render.py         run the chain, loudness loop, feedback re-check, verify, A/B levels
   preview.py        the A/B player page
   cli.py            command line
-tests/              synthetic signals + tests
+  web/server.py     local HTTP server: sessions, background jobs, file serving (Phase 3)
+  web/static/       the page: index.html, app.js, style.css (no build step)
+tests/              synthetic signals + tests (tests/ui: browser smoke test, needs Node + Playwright)
 examples/           demo generator and sample reports
 ```
 
 ## Next
 
-Real-recording calibration of the thresholds; chunked streaming for long files; a web UI
-over the JSON (Phase 3); reference-track matching; preset export for DAWs and plugins.
+Phase 4: genre reference curves, reference-track matching, and preset export for DAWs and
+plugins. Also: calibrating the thresholds on real recordings, and chunked streaming for long files.

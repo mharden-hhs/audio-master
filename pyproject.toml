@@ -18,3 +18,6 @@ mastercheck = "mastercheck.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["mastercheck*"]
+
+[tool.setuptools.package-data]
+"mastercheck.web" = ["static/*"]

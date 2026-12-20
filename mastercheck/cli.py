@@ -2,12 +2,14 @@
 
     mastercheck FILE...            analyze and print suggestions (same as `mastercheck analyze`)
     mastercheck render FILE        apply the suggested chain and write the processed file
+    mastercheck ui                 open the web UI
 """
 from __future__ import annotations
 
 import argparse
 import json
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -61,7 +63,6 @@ def analyze_main(argv) -> int:
 
 def render_main(argv) -> int:
     from . import render as R
-    from .preview import write_player
 
     p = argparse.ArgumentParser(
         prog="mastercheck render",
@@ -102,59 +103,50 @@ def render_main(argv) -> int:
         say(f"Analyzing {src.name} ...")
         report = analyze_audio(audio, content=a.content, target=a.target)
     skip = [s for s in a.skip.split(",") if s.strip()]
-    say("Processing:")
-    processed, steps = R.render(audio, report, skip=skip, log=say)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    R.write_audio(out, processed.data, processed.fs, a.bit_depth)
-    say(f"Wrote {out}")
-
-    # A/B first, while the original is still needed; then let it go before
-    # re-analyzing, so the two never sit in memory together with the analysis.
-    preview = None
-    if not a.no_preview:
-        orig, ga, gb, level = R.ab_levels(audio, processed, report, skip=skip)
-        if level is not None:
-            base = out.with_suffix("")
-            fa, fb = Path(f"{base}.A-original.wav"), Path(f"{base}.B-processed.wav")
-            R.write_audio(fa, orig * 10 ** (ga / 20), audio.fs, "24")
-            del orig
-            R.write_audio(fb, processed.data * 10 ** (gb / 20), audio.fs, "24")
-            preview = {"html": Path(f"{base}.ab.html").name, "a": fa.name, "b": fb.name,
-                       "level_lufs": level}
-    del audio
-
-    check = None
-    if not a.no_verify:
-        say("Re-analyzing the result ...")
-        check = R.verify(Audio(processed.data, processed.fs, path=str(out)), report)
-
-    if preview:
-        stats = []
-        if check:
-            b, af = check["before"], check["after"]
-            stats = [
-                ("Loudness (LUFS)", R._f(b["integrated_lufs"]), R._f(af["integrated_lufs"])),
-                ("True peak (dBTP)", R._f(b["true_peak_dbtp"]), R._f(af["true_peak_dbtp"])),
-                ("Feedback", ", ".join(f"{x} Hz" for x in b["feedback"]) or "none",
-                 ", ".join(f"{x} Hz" for x in af["feedback"]) or "none"),
-                ("Hum", "yes" if b["hum"] else "no", "yes" if af["hum"] else "no"),
-                ("Clipped peaks", b["clipping_events"], af["clipping_events"]),
-            ]
-        html_path = out.with_suffix("").with_name(preview["html"])
-        write_player(html_path, src.name, preview["a"], preview["b"], preview["level_lufs"], stats)
-        say(f"Wrote A/B preview {html_path}")
-
-    md = R.render_markdown(str(src), str(out), steps, check, report["target"], preview)
-    base = out.with_suffix("")
-    Path(f"{base}.render.md").write_text(md, encoding="utf-8")
-    result = {"input": str(src), "output": str(out), "steps": steps, "preview": preview,
-              "target": report["target"], "chain": report["chain"]}
-    if check:
-        result["before"], result["after"] = check["before"], check["after"]
-    Path(f"{base}.render.json").write_text(json.dumps(_clean(result), indent=2), encoding="utf-8")
+    del audio  # render_to_files reloads it, so it can free it before re-analysis
+    result, _ = R.render_to_files(src, report, out, skip=skip, bit_depth=a.bit_depth,
+                                  preview=not a.no_preview, check=not a.no_verify, log=say,
+                                  source_name=src.name)
+    md = result["markdown"]
     say("")
     say(md)
     say(f"Finished in {time.time() - t0:.1f}s")
+    return 0
+
+
+def ui_main(argv) -> int:
+    import webbrowser
+
+    from .web.server import make_server
+
+    p = argparse.ArgumentParser(prog="mastercheck ui",
+                                description="Open the mastercheck web UI in your browser.")
+    p.add_argument("--port", type=int, default=8765, help="port (default 8765; 0 picks a free one)")
+    p.add_argument("--host", default="127.0.0.1",
+                   help="address to listen on (default 127.0.0.1: this computer only)")
+    p.add_argument("--workspace", default=str(Path.home() / ".mastercheck" / "sessions"),
+                   help="folder for uploads and results (default ~/.mastercheck/sessions)")
+    p.add_argument("--no-browser", action="store_true", help="don't open a browser window")
+    a = p.parse_args(argv)
+    if a.host not in ("127.0.0.1", "localhost", "::1"):
+        print("warning: the UI has no login. Anyone who can reach this address can upload files "
+              "and read your results.", file=sys.stderr)
+    try:
+        httpd = make_server(Path(a.workspace).expanduser(), a.host, a.port)
+    except OSError as e:
+        print(f"mastercheck: can't listen on {a.host}:{a.port}: {e} (try --port 0)", file=sys.stderr)
+        return 1
+    host, port = httpd.server_address[:2]
+    url = f"http://{'localhost' if host in ('127.0.0.1', '::1') else host}:{port}/"
+    print(f"mastercheck UI at {url}  (workspace: {a.workspace})  Ctrl+C to stop")
+    if not a.no_browser:
+        threading.Timer(0.5, lambda: webbrowser.open(url)).start()
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        print()
+    finally:
+        httpd.server_close()
     return 0
 
 
@@ -162,6 +154,8 @@ def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv and argv[0] == "render":
         return render_main(argv[1:])
+    if argv and argv[0] == "ui":
+        return ui_main(argv[1:])
     if argv and argv[0] == "analyze":
         argv = argv[1:]
     return analyze_main(argv)

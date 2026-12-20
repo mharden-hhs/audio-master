@@ -1,6 +1,7 @@
 """Apply a suggested chain to audio, hit the loudness target, verify the result."""
 from __future__ import annotations
 
+import json
 import time
 from pathlib import Path
 
@@ -246,3 +247,73 @@ def render_markdown(src: str, out: str, steps: list[dict], check: dict | None, t
     lines += ["", "_Listen before you trust the numbers: processing can remove problems the analyzer "
               "measures while adding ones it doesn't (pumping, artifacts, dullness)._"]
     return "\n".join(lines) + "\n"
+
+
+# --- the whole render flow, shared by the CLI and the web UI ---------------------
+
+def render_to_files(source, report: dict, out, skip=(), bit_depth="24", preview=True,
+                    check=True, log=None, source_name=None):
+    """Render, write the output, the A/B pair and player, re-analyze, and write
+    `<out>.render.md` / `.render.json`. Returns (result dict, processed Audio).
+
+    `source` is the input's path (or an Audio). Given a path, this function
+    holds the only reference to the original and releases it before
+    re-analysis, so the two never sit in memory with the analysis.
+    """
+    from .audio import load
+    from .preview import write_player
+    from .report import _clean
+
+    say = log or (lambda msg: None)
+    audio = source if isinstance(source, Audio) else load(str(source))
+    out = Path(out)
+    src_name = source_name or Path(audio.path or "input").name
+    say("Processing")
+    processed, steps = render(audio, report, skip=skip, log=say)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    write_audio(out, processed.data, processed.fs, bit_depth)
+    say(f"Wrote {out}")
+    base = out.with_suffix("")
+
+    pv = None
+    if preview:
+        orig, ga, gb, level = ab_levels(audio, processed, report, skip=skip)
+        if level is not None:
+            fa, fb = Path(f"{base}.A-original.wav"), Path(f"{base}.B-processed.wav")
+            write_audio(fa, orig * 10 ** (ga / 20), audio.fs, "24")
+            del orig
+            write_audio(fb, processed.data * 10 ** (gb / 20), audio.fs, "24")
+            pv = {"html": f"{base.name}.ab.html", "a": fa.name, "b": fb.name, "level_lufs": level}
+    del audio
+
+    chk = None
+    if check:
+        say("Re-analyzing the result")
+        chk = verify(Audio(processed.data, processed.fs, path=str(out)), report)
+
+    if pv:
+        stats = []
+        if chk:
+            b, af = chk["before"], chk["after"]
+            stats = [
+                ("Loudness (LUFS)", _f(b["integrated_lufs"]), _f(af["integrated_lufs"])),
+                ("True peak (dBTP)", _f(b["true_peak_dbtp"]), _f(af["true_peak_dbtp"])),
+                ("Feedback", ", ".join(f"{x} Hz" for x in b["feedback"]) or "none",
+                 ", ".join(f"{x} Hz" for x in af["feedback"]) or "none"),
+                ("Hum", "yes" if b["hum"] else "no", "yes" if af["hum"] else "no"),
+                ("Clipped peaks", b["clipping_events"], af["clipping_events"]),
+            ]
+        write_player(out.parent / pv["html"], src_name, pv["a"], pv["b"], pv["level_lufs"], stats)
+        say(f"Wrote A/B preview {out.parent / pv['html']}")
+
+    md = render_markdown(src_name, str(out), steps, chk, report["target"], pv)
+    Path(f"{base}.render.md").write_text(md, encoding="utf-8")
+    result = {"input": src_name, "output": out.name, "steps": steps, "preview": pv,
+              "target": report["target"], "chain": report["chain"], "markdown": md}
+    if chk:
+        result["before"], result["after"] = chk["before"], chk["after"]
+        result["after_issues"] = chk["after_report"]["issues"]
+        result["after_loudness_timeline"] = chk["after_report"]["loudness"]["timeline"]
+    result = _clean(result)
+    Path(f"{base}.render.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
+    return result, processed

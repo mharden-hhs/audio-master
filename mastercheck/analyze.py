@@ -19,9 +19,13 @@ def analyze_file(path: str, content: str = "auto", target: str | None = None) ->
     return analyze_audio(load(path), content=content, target=target)
 
 
-def analyze_audio(audio: Audio, content: str = "auto", target: str | None = None) -> dict:
+def analyze_audio(audio: Audio, content: str = "auto", target: str | None = None,
+                  progress=None) -> dict:
+    """`progress`, if given, is called with a short description of each stage."""
     if content not in CONTENT_TYPES + ("auto",):
         raise ValueError(f"content must be one of auto, {', '.join(CONTENT_TYPES)}")
+    say = progress or (lambda stage: None)
+    say("Measuring the spectrum")
     mono = audio.mono()
     # Average the channels' spectra rather than analyzing the downmix: a small
     # delay between channels comb-filters the downmix (a notch at 2 kHz for
@@ -34,11 +38,14 @@ def analyze_audio(audio: Audio, content: str = "auto", target: str | None = None
     used = guess["label"] if content == "auto" else content
 
     x24, fs24 = dsp.resample_to(mono, audio.fs, 24000)
+    say("Checking hum, clipping and noise")
     noise_r = noise.analyze(audio, mono, freqs, psd, used, quiet)
     hum_freqs = noise_r["hum"].get("harmonic_freqs", []) if noise_r["hum"].get("detected") else []
+    say("Looking for feedback")
     feedback_r = feedback.analyze(x24, fs24, audio.duration, exclude_freqs=hum_freqs)
     notched = hum_freqs + [e["freq_hz"] for e in feedback_r["events"] if e["confidence"] != "low"]
 
+    say("Measuring loudness, tone and stereo")
     report = {
         "tool": {"name": "mastercheck", "version": __version__},
         "file": {

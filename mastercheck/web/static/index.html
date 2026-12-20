@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mastercheck</title>
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/">mastercheck</a>
+  <span class="tag">Analyze a recording, review the suggested chain, render and compare.</span>
+  <span id="version" class="muted"></span>
+</header>
+
+<main>
+  <div id="alert" class="alert" role="alert" hidden></div>
+
+  <!-- Start: upload and recent files -->
+  <section id="start">
+    <label id="drop" class="drop" for="file">
+      <input id="file" type="file" accept="audio/*,.wav,.flac,.aif,.aiff,.mp3,.m4a,.ogg,.opus">
+      <span class="drop-title">Drop an exported recording here</span>
+      <span class="muted">or click to choose a file · WAV, FLAC, AIFF, MP3 and more · it stays on this computer</span>
+    </label>
+    <div class="options">
+      <label>Material
+        <select id="content">
+          <option value="auto">Detect automatically</option>
+          <option value="music">Music (studio)</option>
+          <option value="live">Live recording</option>
+          <option value="speech">Speech / podcast</option>
+        </select>
+      </label>
+      <label>Delivery target
+        <select id="target"><option value="">Default for the material</option></select>
+      </label>
+    </div>
+    <div id="sessions-wrap" hidden>
+      <h2>Recent files</h2>
+      <ul id="sessions" class="sessions"></ul>
+    </div>
+  </section>
+
+  <!-- Progress of an upload or a job -->
+  <section id="progress" class="card" hidden aria-live="polite">
+    <div class="progress-head"><strong id="progress-title">Working</strong><span id="progress-time" class="muted"></span></div>
+    <div class="bar"><div id="progress-bar"></div></div>
+    <div id="progress-stage" class="muted"></div>
+  </section>
+
+  <!-- Results -->
+  <section id="results" hidden>
+    <div class="results-head">
+      <div>
+        <h1 id="file-name"></h1>
+        <div id="file-info" class="muted"></div>
+      </div>
+      <div class="head-actions">
+        <label class="inline">Analyze as
+          <select id="reanalyze-content">
+            <option value="auto">auto</option>
+            <option value="music">music</option>
+            <option value="live">live</option>
+            <option value="speech">speech</option>
+          </select>
+        </label>
+        <button id="reanalyze" type="button">Re-analyze</button>
+        <button id="new-file" type="button">Open another file</button>
+      </div>
+    </div>
+
+    <div id="tiles" class="tiles"></div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>Waveform</h2>
+        <div id="ab" class="seg" role="group" aria-label="Version" hidden>
+          <button type="button" data-v="A" class="on">A · Original</button>
+          <button type="button" data-v="B">B · Processed</button>
+        </div>
+      </div>
+      <canvas id="wave" height="140" aria-label="Waveform. Click to seek."></canvas>
+      <div class="transport">
+        <button id="play" type="button">▶ Play</button>
+        <span id="clock" class="muted mono">0:00 / 0:00</span>
+        <span id="ab-note" class="muted"></span>
+      </div>
+      <div id="wave-legend" class="muted small"></div>
+      <audio id="audio" preload="metadata"></audio>
+    </div>
+
+    <div class="card">
+      <h2>What we found</h2>
+      <ul id="issues" class="issues"></ul>
+      <ul id="notes" class="notes"></ul>
+    </div>
+
+    <div class="grid2">
+      <div class="card chart-card" id="spectrum-card"></div>
+      <div class="card chart-card" id="eq-card"></div>
+    </div>
+    <div class="card chart-card" id="loudness-card"></div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>Suggested processing chain</h2>
+        <button id="reset-chain" type="button">Reset to suggestions</button>
+      </div>
+      <p class="muted">Turn steps on or off and adjust their settings. The spectrum and EQ charts update as you edit.</p>
+      <ol id="chain" class="chain"></ol>
+    </div>
+
+    <div class="card">
+      <h2>Render</h2>
+      <div class="options">
+        <label>Delivery target <select id="render-target"></select></label>
+        <label>Bit depth
+          <select id="bit-depth">
+            <option value="24">24-bit WAV</option>
+            <option value="16">16-bit WAV (dithered)</option>
+            <option value="32f">32-bit float WAV</option>
+          </select>
+        </label>
+        <button id="render" type="button" class="primary">Render processed file</button>
+      </div>
+      <div id="render-result"></div>
+    </div>
+  </section>
+</main>
+<div id="tooltip" class="tooltip" role="status" hidden></div>
+</body>
+</html>
